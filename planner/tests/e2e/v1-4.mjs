@@ -79,8 +79,8 @@ try {
   const goal = (await read()).plans.find(p => p.dailyMin === 120);
   assert.equal(goal.start, null);
   await page.locator('[data-action="toggle-plan"][data-id="' + goal.id + '"]').click();
-  await page.getByRole('button', { name: '确认完成', exact: true }).click();
-  await gone();
+  assert.equal(await page.locator('#plan-completion-form').count(), 0);
+  assert.equal(await page.locator('.toast-undo').isVisible(), true);
   assert.ok((await read()).plans.find(p => p.id === goal.id).lastDoneDate);
   console.log('PASS 每日目标：实际表单、定量无钟点、今日完成');
 
