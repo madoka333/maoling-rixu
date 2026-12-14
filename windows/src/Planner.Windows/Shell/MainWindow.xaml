@@ -439,7 +439,7 @@
                 <DockPanel Visibility="{Binding IsCourses, Converter={StaticResource Vis}}">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
                         <Button Content="新建课程" Style="{StaticResource Primary}" Command="{Binding NewCourseCommand}"/>
-                        <Button Content="导入 CSV" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding ImportCsvCommand}"/>
+                        <Button Content="导入 CSV" ToolTip="选择 UTF-8 课表文件，核对后再导入。必填列为课程和星期。" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding ImportCsvCommand}"/>
                         <Button Content="清空课程" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding ClearCoursesCommand}"/>
                     </StackPanel>
                     <Grid>
