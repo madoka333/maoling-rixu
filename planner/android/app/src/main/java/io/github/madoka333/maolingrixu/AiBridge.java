@@ -93,6 +93,13 @@ public final class AiBridge implements AutoCloseable {
     }
 
     @JavascriptInterface
+    public String protectApiKey(String address, String secret) {
+        if (closed) return "";
+        try { return DeviceCredentials.protect(address, secret); }
+        catch (Exception ignored) { return ""; }
+    }
+
+    @JavascriptInterface
     public void postJson(String requestId, String url, String headersJson, String bodyJson) {
         if (closed) return;
         if (requestId == null || requestId.length() > 100) return;
@@ -112,11 +119,17 @@ public final class AiBridge implements AutoCloseable {
         ScheduledFuture<?> timeout = null;
         try {
             if (closed) return;
-            URL url = new URL(address);
-            if (!"https".equals(url.getProtocol()) || url.getHost().isEmpty()
-                || url.getUserInfo() != null || url.getQuery() != null || url.getRef() != null)
-                throw new IllegalArgumentException();
+            URL url = CredentialEnvelope.endpoint(address);
             JSONObject headers = new JSONObject(headersJson);
+            String authorization = headers.optString("Authorization", "");
+            if (headers.has("credentialEnvelope")) {
+                if (!authorization.isEmpty()) throw new IllegalArgumentException();
+                try { authorization = DeviceCredentials.bearer(address, headers.getString("credentialEnvelope")); }
+                catch (Exception ignored) {
+                    respond(requestId, false, 0, "", "无法使用此服务的本机密钥，请在设置中清除后重新填写");
+                    return;
+                }
+            }
             new JSONObject(bodyJson);
             connection = (HttpURLConnection) url.openConnection();
             connections.add(connection);
@@ -129,7 +142,6 @@ public final class AiBridge implements AutoCloseable {
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
-            String authorization = headers.optString("Authorization", "");
             if (authorization.contains("\r") || authorization.contains("\n"))
                 throw new IllegalArgumentException();
             if (!authorization.isEmpty()) connection.setRequestProperty("Authorization", authorization);

@@ -1,7 +1,8 @@
+import { protectSettings, withoutProvider } from '../core/credentials.js';
 import { assert } from '../core/errors.js';
 import { settingsFields } from './validation.js';
 import { parseBackup, exportBackup, STORAGE_KEY } from '../core/storage.js';
-export function createSettings(store) {
+export function createSettings(store, host = globalThis) {
   function replaceContents(next) {
     const before = store.getState();
     store.update(s => Object.assign(s, next), { requirePersist: true });
@@ -16,8 +17,8 @@ export function createSettings(store) {
       store.update(s => {
         const next = settingsFields({ ...s.settings, ...patch });
         if (next.apiBaseUrl !== s.settings.apiBaseUrl && patch.apiKey === undefined) next.apiKey = '';
-        s.settings = next;
-      });
+        s.settings = protectSettings(next, host);
+      }, { requirePersist: true });
     },
     setTimetableEnabled(enabled) {
       assert(typeof enabled === 'boolean', '课表开关无效');
@@ -29,7 +30,7 @@ export function createSettings(store) {
       const raw = globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v6') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v5') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v4') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v3');
       assert(raw, '没有保存的升级前数据；新安装不会生成旧版备份');
       const old = JSON.parse(raw); assert([1, 2, 3, 4, 5].includes(old.schemaVersion), '升级前备份版本无效');
-      if (old.settings) Object.assign(old.settings, { apiKey: '', apiBaseUrl: '', model: '' });
+      if (old.settings) old.settings = withoutProvider(old.settings);
       return JSON.stringify(old, null, 2);
     },
     validateImport: parseBackup,
