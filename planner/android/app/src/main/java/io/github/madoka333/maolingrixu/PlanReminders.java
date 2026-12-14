@@ -156,7 +156,7 @@ final class PlanReminders {
         for (int i = Math.max(0, history.length() - 512); i < history.length(); i++) {
             String value = history.getString(i); bounded.put(value); delivered.add(value);
         }
-        prefs(context).edit().putStringSet("delivered", delivered).putString("history", bounded.toString()).commit();
+        prefs(context).edit().putStringSet("delivered", delivered).putString("history", bounded.toString()).apply();
     }
     // 前台对话框成功后确认此 occurrence；取消同键系统提醒，保持两渠道一致。
     static synchronized void acknowledge(Context context, String key) {

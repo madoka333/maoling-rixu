@@ -55,7 +55,7 @@ public final class AiBridge implements AutoCloseable {
         LifeSurfaces.cancel(activity);
         android.content.SharedPreferences.Editor e = LifeSurfaces.prefs(activity).edit().remove("delivered");
         for (String key : LifeSurfaces.prefs(activity).getAll().keySet()) if (key.startsWith("snooze:")) e.remove(key);
-        e.commit();
+        e.apply();
     }
     @JavascriptInterface public void ackLifeReminder(String key) { if (!closed) LifeSurfaces.ack(activity, key); }
     @JavascriptInterface public void snoozeLifeReminder(String key) { if (!closed) LifeSurfaces.snooze(activity, key); }
