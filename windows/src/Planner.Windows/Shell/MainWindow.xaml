@@ -3,69 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Planner.Windows.Common"
         Title="猫铃日序" Icon="/MaolingRixu;component/assets/maolingrixu.ico" Height="720" Width="1040" MinHeight="560" MinWidth="760"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" PreviewKeyDown="RunShortcut"
         Background="#F6F6EF" FontFamily="Microsoft YaHei UI" FontSize="13" Foreground="#153635"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
-    <Window.InputBindings>
-        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewPlanCommand}"/>
-        <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewMemoCommand}"/>
-        <KeyBinding Gesture="Ctrl+D1" Command="{Binding GoTodayCommand}"/>
-        <KeyBinding Gesture="Ctrl+D2" Command="{Binding GoPlansCommand}"/>
-        <KeyBinding Gesture="Ctrl+D3" Command="{Binding GoMemosCommand}"/>
-        <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}"/>
-    </Window.InputBindings>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Vis"/>
         <local:InverseBooleanToVisibilityConverter x:Key="VisInv"/>
-        <Style x:Key="Flat" TargetType="Button">
-            <Setter Property="Background" Value="#E4F2EC"/>
-            <Setter Property="Foreground" Value="#005F5E"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="MinHeight" Value="32"/>
-            <Setter Property="Padding" Value="11,5"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <Grid>
-                                <Border x:Name="Hover" Background="#14004F4B" CornerRadius="7" Visibility="Collapsed"/>
-                                <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
-                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Hover" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Hover" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Hover" Property="Background" Value="#33002C28"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#C78115"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bg" Property="Opacity" Value="0.58"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource Flat}">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#46625E"/>
-            <Setter Property="Padding" Value="8,5"/>
-        </Style>
-        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Flat}">
-            <Setter Property="Background" Value="#006B68"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
         <Style x:Key="NavBtn" TargetType="Button" BasedOn="{StaticResource Quiet}">
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="Padding" Value="14,10"/>
