@@ -47,7 +47,7 @@ const result = await build({
   logLevel: 'warning'
 });
 
-let css = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'workspace.css', 'life.css', 'celebration.css', 'objectives.css']
+let css = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'workspace.css', 'life.css', 'celebration.css', 'objectives.css', 'home.css']
   .map(name => fs.readFileSync(path.join(web, 'styles', name), 'utf8'))
   .join('\n');
 
