@@ -17,6 +17,7 @@ import { readBackupFile } from './ui/backup-file.js';
 import { icon } from './ui/icons.js';
 import { trapDialogTab } from './ui/dialog-focus.js';
 import { createRixu, addDays, localDate, STORAGE_KEY, isDoneOn, parseCoursesCsv, parseCourseManual, parseWeeks, parsePeriodText, courseDraftIssue, DEFAULT_COURSE_SCHEDULE } from './index.js';
+import { deferClockDuringPress } from './ui/clock-interaction.js';
 import { LIST_BATCH, listLimit } from './ui/list-window.js';
 import { monthDay, weekday, dateCn } from './ui/format.js';
 import { topbar, bottomNav, sideRail, sheet, btn, banner, esc, empty } from './ui/components.js';
@@ -52,6 +53,7 @@ let status = null;
 let toastTimer = null;
 let clockTimer = null;
 let renderedMinute = '';
+const clockPressActive = deferClockDuringPress(ROOT, tick);
 
 function minuteKey(now = new Date()) {
   return localDate(now) + '/' + now.getHours() + ':' + now.getMinutes();
@@ -2022,15 +2024,15 @@ function onDocumentClick(event) {
     case 'set-plan-filter': ui.planFilter = value; ui.listLimits = {}; render(); break;
     case 'more-rows': {
       if (!['overdue', 'today', 'tomorrow', 'week', 'later', 'done', 'longterm', 'unscheduled', 'memos', 'timeline'].includes(value)) break;
-      const previousRows = value === 'timeline' ? ROOT.querySelectorAll('#today-timeline .tl-row').length : 0;
+      const selector = value === 'timeline' ? '#today-timeline .tl-row .tl-title'
+        : value === 'memos' ? '#memo-list .memo-main' : '.plan-group.' + value + ' .plan-main';
+      const previousRows = ROOT.querySelectorAll(selector).length;
       ui.listLimits[value] = listLimit(ui, value) + LIST_BATCH;
       refreshListResults(value === 'timeline' ? 'today' : value === 'memos' ? 'memos' : 'plans');
-      if (value === 'timeline') {
-        // Keep keyboard navigation at the newly revealed content when the old button is removed.
-        const firstNew = ROOT.querySelectorAll('#today-timeline .tl-row')[previousRows]?.querySelector('.tl-title');
-        const nextMore = ROOT.querySelector('#today-timeline [data-action="more-rows"]');
-        (event.detail === 0 ? firstNew : nextMore || firstNew)?.focus({ preventScroll: true });
-      }
+      // The old button was removed. Keyboard users continue from the first new item.
+      const firstNew = ROOT.querySelectorAll(selector)[previousRows];
+      const nextMore = ROOT.querySelector('[data-action="more-rows"][data-value="' + value + '"]');
+      (event.detail === 0 ? firstNew : nextMore || firstNew)?.focus({ preventScroll: true });
       break;
     }
     case 'clear-memo-search': ui.memoQuery = ''; ui.listLimits.memos = LIST_BATCH; render(); break;
@@ -2516,11 +2518,14 @@ function clockFocusSelector(active) {
 
 function tick() {
   if (!app || document.hidden || ui.sheet || ui.ai.busy || ui.route === 'settings' || routeFromHash() !== ui.route) return;
+  if (renderedMinute === minuteKey() || clockPressActive()) return;
+  // There is no live clock on this page. Preserve expanded reviews while reading.
+  // The service rechecks the date, provider and payload at send time.
+  if (ui.route === 'ai' && renderedMinute.startsWith(localDate() + '/')) return;
   if (['rewards', 'routines', 'steps', 'wish-stats'].includes(ui.route)) {
     if (ui.lifeRenderedDate !== localDate() && !ui.lifePanel && !document.querySelector('dialog[open]')) render({ preserveLifeForms: true });
     return;
   }
-  if (renderedMinute === minuteKey()) return;
   const active = document.activeElement;
   if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
   const selector = clockFocusSelector(active);
