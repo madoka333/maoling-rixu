@@ -1,3 +1,4 @@
+import { withinBackupLimit } from './backup-size.js';
 import { protectSettings, withoutProvider } from './credentials.js';
 import { assert } from './errors.js';
 import { planFields, memoFields, settingsFields, termFields, courseFields } from '../domain/validation.js';
@@ -76,22 +77,37 @@ export function validateState(raw) {
     plans, memos: rows(raw.memos, 'me_', memoFields), decisions, ledger: validateLedger(raw.ledger), importantDays: validateImportantDays(raw.importantDays ?? []), life: validateLife(raw.life), objectives };
 }
 export function parseBackup(json) {
-  assert(typeof json === 'string' && json.length <= 5_000_000, '备份超过 5 MB 或格式无效');
+  assert(withinBackupLimit(json), '备份超过 5 MB 或格式无效');
   let raw;
-  try { raw = JSON.parse(json); } catch { assert(false, '备份不是有效 JSON'); }
+  try { raw = JSON.parse(json.replace(/^\uFEFF/, '')); } catch { assert(false, '备份不是有效 JSON'); }
+  assert(raw?.platform !== 'maoling-rixu/windows', '请选择 Android 或浏览器备份。Windows 备份请在桌面版恢复。');
   // A backup never chooses the provider. This also accepts older exports with HTTP endpoints.
   if (raw?.settings && typeof raw.settings === 'object' && !Array.isArray(raw.settings)) {
     raw.settings = withoutProvider(raw.settings);
   }
   return validateState(raw);
 }
-export function exportBackup(state) {
-  const clean = validateState(state);
-  clean.settings = withoutProvider(clean.settings);
-  const json = JSON.stringify(clean, null, 2);
-  assert(json.length <= 5_000_000, '完整备份超过 5 MB，请先保留本机数据并联系维护者处理历史归档；没有删除任何记录');
-  return json;
+// The user's content is preserved. Provider metadata does not travel with it.
+export function backupContents(source) {
+  const clean = { ...source, settings: withoutProvider(source.settings) };
+  if (Array.isArray(clean.decisions)) {
+    clean.decisions = clean.decisions.map(record => ({ ...record, model: '' }));
+  }
+  return clean;
 }
+
+export function encodeBackup(clean) {
+  const pretty = JSON.stringify(clean, null, 2);
+  if (withinBackupLimit(pretty)) return pretty;
+  const compact = JSON.stringify(clean);
+  assert(withinBackupLimit(compact), '完整备份超过 5 MB，未删除或截断任何记录。请保留本机数据。');
+  return compact;
+}
+
+export function exportBackup(state) {
+  return encodeBackup({ ...backupContents(validateState(state)), platform: 'maoling-rixu/mobile' });
+}
+
 export function createStorage(getStorage = () => globalThis.localStorage, host = globalThis) {
   return {
     load() {
@@ -108,8 +124,7 @@ export function createStorage(getStorage = () => globalThis.localStorage, host =
         try { previous = JSON.parse(storage.getItem(STORAGE_KEY)); }
         catch (e) { if (!(e instanceof SyntaxError)) throw e; } // Only confirmed recovery replaces unreadable data.
         if ([1, 2, 3, 4, 5].includes(previous?.schemaVersion)) {
-          if (previous.settings) previous.settings = withoutProvider(previous.settings);
-          const snapshot = JSON.stringify(previous);
+          const snapshot = JSON.stringify(backupContents(previous));
           for (let version = Math.max(3, previous.schemaVersion + 1); version <= SCHEMA_VERSION; version++) {
             const key = STORAGE_KEY + '.before-v' + version;
             storage.setItem(key, snapshot);

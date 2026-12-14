@@ -1,3 +1,4 @@
+import { saveBackup } from './ui/save-backup.js';
 import { renderObjectives, renderObjectiveSheet, objectiveSummary, goalTabs, amount } from './screens/objectives.js';
 import { createObjectiveController } from './ui/objective-controller.js';
 import { effortContext } from './domain/objectives.js';
@@ -1245,9 +1246,10 @@ async function handleBackupFile(file) {
   try {
     const text = await readBackupFile(file);
     if (!current()) return;
-    target.importText = text;
+    target.importText = text.replace(/\r\n?/g, '\n');
     target.importFileName = file.name || '备份文件';
-    target.importPreview = app.settings.validateImport(text);
+    target.importPreview = app.settings.validateImport(target.importText);
+    target.checkedAtRevision = app.store.getStatus().revision;
   } catch (error) {
     if (!current()) return;
     target.importPreview = null;
@@ -1266,6 +1268,7 @@ function checkImport() {
   ui.sheet.importText = text;
   try {
     ui.sheet.importPreview = app.settings.validateImport(text);
+    ui.sheet.checkedAtRevision = app.store.getStatus().revision;
     ui.sheet.error = null;
   } catch (e) {
     ui.sheet.importPreview = null;
@@ -1282,10 +1285,10 @@ function confirmImport() {
     renderSheet();
     return;
   }
-  const text = document.getElementById('import-json')?.value || ui.sheet.importText || '';
-  if (!ui.sheet.importPreview || text !== ui.sheet.importText) {
+  const text = document.getElementById('import-json')?.value ?? '';
+  if (!ui.sheet.importPreview || text !== ui.sheet.importText || ui.sheet.checkedAtRevision !== app.store.getStatus().revision) {
     ui.sheet.importPreview = null;
-    ui.sheet.error = '内容已变化，请重新检查这份 JSON。';
+    ui.sheet.error = '本机或备份内容已变化，请重新检查这份 JSON。';
     renderSheet();
     return;
   }
@@ -1338,6 +1341,8 @@ async function copyRaw() {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.settings) {
       delete parsed.settings.apiKey;
+      delete parsed.settings.apiBaseUrl;
+      delete parsed.settings.model;
       text = JSON.stringify(parsed);
       redacted = true;
     }
@@ -1377,6 +1382,18 @@ function confirmReplaceStorage() {
     toast(ok ? '已用当前数据覆盖并重新保存' : '写入仍然失败');
     render();
   } catch (e) { toast(errorMessage(e)); }
+}
+
+async function saveExport(button) {
+  if (ui.sheet?.type !== 'export' || button.disabled) return;
+  const json = document.getElementById('export-json')?.value;
+  if (!json) return toast('请重新打开导出窗口');
+  button.disabled = true;
+  try {
+    const result = await saveBackup(json, { legacy: ui.sheet.legacy });
+    toast(result === 'saved' ? '备份已保存' : result === 'cancelled' ? '已取消保存' : '已请求下载，请在浏览器中查看');
+  } catch (e) { toast(errorMessage(e)); }
+  finally { button.disabled = false; }
 }
 
 async function copyExport() {
@@ -2092,6 +2109,7 @@ function onDocumentClick(event) {
     case 'export-before-upgrade': openExport(true); break;
     case 'import-data': openImport(); break;
     case 'clear-data': openClear(); break;
+    case 'save-backup': void saveExport(target); break;
     case 'copy-export': void copyExport(); break;
     case 'check-import': checkImport(); break;
     case 'confirm-import': confirmImport(); break;
