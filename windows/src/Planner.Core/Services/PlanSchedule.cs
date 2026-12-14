@@ -5,6 +5,8 @@ namespace Planner.Core.Services;
 /// <summary>计划的时间语义。纯函数，无 IO，供今日投影、冲突检测和 AI 纳入共用。</summary>
 public static class PlanSchedule
 {
+    public const int DefaultDuration = 45;
+
     public static bool IsScheduled(Plan plan) =>
         plan.Date is not null && plan.Start is not null && plan.DurationMin is >= 5;
 
@@ -29,7 +31,8 @@ public static class PlanSchedule
     {
         var start = StartAt(plan);
         if (start is null || plan.DurationMin is null) return null;
-        return start.Value.AddMinutes(plan.DurationMin.Value);
+        return DateTime.MaxValue - start.Value < TimeSpan.FromMinutes(plan.DurationMin.Value)
+            ? DateTime.MaxValue : start.Value.AddMinutes(plan.DurationMin.Value);
     }
 
     /// <summary>重复计划是否在某日发生。</summary>
@@ -64,7 +67,7 @@ public static class PlanSchedule
         if (plan.Repeat == "daily") return based;
         if (plan.Repeat != "weekly" || plan.RepeatDays.Count == 0) return null;
 
-        for (var i = 0; i < 7; i++)
+        for (var i = 0; i < 7 && based.DayNumber + i <= DateOnly.MaxValue.DayNumber; i++)
         {
             var date = based.AddDays(i);
             if (plan.RepeatEndDate is not null && StateValidator.TryParseDate(plan.RepeatEndDate, out var limit) && date > limit)

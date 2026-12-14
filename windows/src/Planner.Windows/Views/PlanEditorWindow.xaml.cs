@@ -21,7 +21,7 @@ public partial class PlanEditorWindow : Window
             var slot = NextSlot(DateTime.Now);
             DateBox.SelectedDate = slot.Date.ToDateTime(TimeOnly.MinValue);
             StartBox.Text = slot.Time.ToString("HH:mm");
-            DurationBox.Text = "45";
+            DurationBox.Text = PlanSchedule.DefaultDuration.ToString(CultureInfo.InvariantCulture);
             PriorityBox.SelectedIndex = 1;
             RepeatBox.SelectedIndex = 0;
             return;

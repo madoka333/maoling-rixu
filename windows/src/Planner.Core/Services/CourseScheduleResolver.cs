@@ -44,7 +44,7 @@ public static class CourseScheduleResolver
         if (Compare(summerStart, winterStart) < 0)
             return Compare(monthDay, summerStart) >= 0 && Compare(monthDay, winterStart) < 0 ? "summer" : "winter";
         // 跨年区间（夏始晚于冬始）：两端之间为夏季。
-        return Compare(monthDay, winterStart) >= 0 || Compare(monthDay, summerStart) < 0 ? "summer" : "winter";
+        return Compare(monthDay, summerStart) >= 0 || Compare(monthDay, winterStart) < 0 ? "summer" : "winter";
     }
 
     public static IReadOnlyList<SeasonPeriod> PeriodsFor(CourseSchedule schedule, DateOnly date)

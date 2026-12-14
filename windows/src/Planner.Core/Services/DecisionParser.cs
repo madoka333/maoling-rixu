@@ -36,8 +36,11 @@ public static class DecisionParser
             if (verdict.Length == 0 || verdict.Length > MaxVerdictLength) { error = "verdict"; return false; }
 
             var summary = string.Empty;
-            if (root.TryGetProperty("summary", out var summaryElement) && summaryElement.ValueKind == JsonValueKind.String)
+            if (root.TryGetProperty("summary", out var summaryElement))
+            {
+                if (summaryElement.ValueKind != JsonValueKind.String) { error = "summary"; return false; }
                 summary = summaryElement.GetString()?.Trim() ?? string.Empty;
+            }
             if (summary.Length > MaxSummaryLength) { error = "summary"; return false; }
 
             var order = new List<DecisionChange>();
@@ -54,13 +57,15 @@ public static class DecisionParser
                     if (!allowedIds.Contains(id)) { error = "orderItem.unknownId"; return false; }
 
                     string? date = null, start = null;
-                    if (item.TryGetProperty("date", out var dateElement) && dateElement.ValueKind == JsonValueKind.String)
+                    if (item.TryGetProperty("date", out var dateElement) && dateElement.ValueKind != JsonValueKind.Null)
                     {
+                        if (dateElement.ValueKind != JsonValueKind.String) { error = "orderItem.date"; return false; }
                         date = dateElement.GetString();
                         if (!StateValidator.TryParseDate(date, out _)) { error = "orderItem.date"; return false; }
                     }
-                    if (item.TryGetProperty("start", out var startElement) && startElement.ValueKind == JsonValueKind.String)
+                    if (item.TryGetProperty("start", out var startElement) && startElement.ValueKind != JsonValueKind.Null)
                     {
+                        if (startElement.ValueKind != JsonValueKind.String) { error = "orderItem.start"; return false; }
                         start = startElement.GetString();
                         if (!StateValidator.TryParseClock(start, out _)) { error = "orderItem.start"; return false; }
                     }

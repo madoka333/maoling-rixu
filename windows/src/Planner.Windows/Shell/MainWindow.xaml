@@ -123,7 +123,7 @@
                     <Button Style="{StaticResource NavBtn}" Content="备忘" Command="{Binding GoMemosCommand}"/>
                     <Button Style="{StaticResource NavBtn}" Content="课表" Command="{Binding GoCoursesCommand}"
                             Visibility="{Binding NavCourses, Converter={StaticResource Vis}}"/>
-                    <Button Style="{StaticResource NavBtn}" Content="AI 裁决" Command="{Binding GoAiCommand}"
+                    <Button Style="{StaticResource NavBtn}" Content="AI 建议" Command="{Binding GoAiCommand}"
                             Visibility="{Binding AiConfigured, Converter={StaticResource Vis}}"/>
                     <Button Style="{StaticResource NavBtn}" Content="设置" Command="{Binding GoSettingsCommand}"/>
                 </StackPanel>
@@ -278,21 +278,17 @@
                         <TextBlock Text="{Binding Summary}" Foreground="#56706B" Margin="0,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
-                <!-- AI 裁决 -->
+                <!-- AI 建议 -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Visibility="{Binding IsAi, Converter={StaticResource Vis}}">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <Button Content="生成今日裁决" Style="{StaticResource Primary}" Command="{Binding GenerateDecisionCommand}"/>
-                            <Button Content="应用" Style="{StaticResource Flat}" Margin="8,0,0,0"
-                                    Command="{Binding ApplyDecisionCommand}" CommandParameter="False"/>
-                            <Button Content="强制应用" Style="{StaticResource Flat}" Margin="8,0,0,0"
-                                    Command="{Binding ApplyDecisionCommand}" CommandParameter="True"/>
-                            <Button Content="撤回应用" Style="{StaticResource Flat}" Margin="8,0,0,0"
+                        <WrapPanel Margin="0,0,0,10">
+                            <Button Content="生成今日建议" Style="{StaticResource Primary}" Command="{Binding GenerateDecisionCommand}"/>
+                            <Button Content="撤回调整" Style="{StaticResource Flat}" Margin="8,0,0,0"
                                     Command="{Binding UndoApplyCommand}" Visibility="{Binding HasApplyUndo, Converter={StaticResource Vis}}"/>
-                        </StackPanel>
+                        </WrapPanel>
                         <TextBlock Text="{Binding AiStatus}" Foreground="#006B68" Margin="0,0,0,10" TextWrapping="Wrap"/>
-                        <TextBlock Text="还没有裁决。先接通 AI 服务，再生成一次。" Foreground="#56706B"
+                        <TextBlock Text="还没有建议。在设置中接通 AI 服务后，可以按需生成。" Foreground="#56706B"
                                    Visibility="{Binding HasDecision, Converter={StaticResource VisInv}}"/>
                         <Border Background="#FFFFFF" CornerRadius="10" Padding="16" BorderBrush="#D8E3DA" BorderThickness="1"
                                 Visibility="{Binding HasDecision, Converter={StaticResource Vis}}">
@@ -300,7 +296,9 @@
                                 <TextBlock Text="{Binding DecisionMeta}" Foreground="#56706B" FontSize="11"/>
                                 <TextBlock Text="{Binding DecisionVerdict}" FontSize="18" FontWeight="Bold" Margin="0,8,0,6" TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding DecisionSummary}" Foreground="#3B5554" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding DecisionOrderText}" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#496561"/>
+                                <TextBlock Text="{Binding DecisionOrderText}" Margin="0,12,0,0" LineHeight="24" TextWrapping="Wrap" Foreground="#496561"/>
+                                <Button Content="应用以上调整" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,16,0,0"
+                                        Command="{Binding ApplyDecisionCommand}" Visibility="{Binding CanApplyDecision, Converter={StaticResource Vis}}"/>
                                 <TextBlock Text="这是模型输出，不是权威结论；应用前请自行核对时间。"
                                            Foreground="#5C726D" FontSize="11" Margin="0,12,0,0"/>
                             </StackPanel>
