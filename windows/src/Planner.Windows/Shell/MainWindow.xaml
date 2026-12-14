@@ -163,7 +163,7 @@
                     </Button>
                     <Button Style="{StaticResource NavBtn}" Command="{Binding GoAiCommand}" Tag="{Binding IsAi}"
                             AutomationProperties.Name="AI 建议"
-                            Visibility="{Binding AiConfigured, Converter={StaticResource Vis}}">
+                            Visibility="{Binding ShowAi, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE945;" FontSize="16" Margin="0,0,14,0" VerticalAlignment="Center"/>
                             <TextBlock Text="AI 建议"/>
@@ -357,10 +357,10 @@
                         <TextBlock Text="AI 服务" FontWeight="Bold" Margin="0,16,0,8"/>
                         <Border Background="#FFFFFF" CornerRadius="10" Padding="14" BorderBrush="#D8E3DA" BorderThickness="1">
                             <StackPanel>
-                                <TextBlock Text="请填写兼容接口的 HTTPS 地址。Key 用 Windows DPAPI 加密单独保存，不写入状态文件、备份和日志。"
+                                <TextBlock Text="仅在需要 AI 建议时配置。密钥通过 Windows DPAPI 绑定当前账户和请求地址，换地址需重新输入。"
                                            Foreground="#496561" TextWrapping="Wrap"/>
                                 <TextBlock Text="服务地址" Foreground="#3B5554" Margin="0,10,0,4"/>
-                                <TextBox Padding="6,4" Text="{Binding AiBaseUrl, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBox Padding="6,4" MaxLength="2048" AutomationProperties.Name="HTTPS 服务地址" Text="{Binding AiBaseUrl, UpdateSourceTrigger=PropertyChanged}"/>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -369,18 +369,21 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="模型" Foreground="#3B5554" Margin="0,0,0,4"/>
-                                        <TextBox Padding="6,4" Text="{Binding AiModel, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBox Padding="6,4" MaxLength="200" AutomationProperties.Name="模型" Text="{Binding AiModel, UpdateSourceTrigger=PropertyChanged}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{Binding AiKeyState, StringFormat=Key：{0}}" Foreground="#3B5554" Margin="0,0,0,4"/>
-                                        <PasswordBox x:Name="AiKeyBox" Padding="6,4" PasswordChanged="AiKey_Changed"/>
+                                        <TextBlock Text="{Binding AiKeyState, StringFormat=密钥：{0}}" TextWrapping="Wrap" Foreground="#3B5554" Margin="0,0,0,4"/>
+                                        <PasswordBox x:Name="AiKeyBox" MaxLength="4096" AutomationProperties.Name="API 密钥" Padding="6,4" PasswordChanged="AiKey_Changed"/>
                                     </StackPanel>
                                 </Grid>
-                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="{Binding AiTestHint}" TextWrapping="Wrap" Foreground="#496561" Margin="0,10,0,0" FontSize="12"/>
+                                <WrapPanel Margin="0,12,0,0">
                                     <Button Content="保存配置" Style="{StaticResource Primary}" Command="{Binding SaveAiConfigCommand}"/>
                                     <Button Content="测试连接" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding TestConnectionCommand}"/>
-                                    <Button Content="清除 Key" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding ClearAiKeyCommand}"/>
-                                </StackPanel>
+                                    <Button Content="清除密钥" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding ClearAiKeyCommand}"/>
+                                    <Button Content="取消请求" Style="{StaticResource Quiet}" Margin="8,0,0,0" Command="{Binding CancelAiCommand}"
+                                            Visibility="{Binding AiBusy, Converter={StaticResource Vis}}"/>
+                                </WrapPanel>
                                 <TextBlock Text="{Binding AiStatus}" Foreground="#006B68" Margin="0,8,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
@@ -396,13 +399,26 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Visibility="{Binding IsAi, Converter={StaticResource Vis}}">
                     <StackPanel>
+                        <Border CornerRadius="12" Padding="16" Background="#E4F2EC" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="本次发送范围" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding AiDestination}" TextWrapping="Wrap" Margin="0,6,0,6" Foreground="#005F5E"/>
+                                <TextBlock Text="{Binding AiSendSummary}" TextWrapping="Wrap" Foreground="#3B5554" LineHeight="22"/>
+                                <Expander Header="查看计划、备注和课程" Margin="0,10,0,0"
+                                          Visibility="{Binding HasAiPlans, Converter={StaticResource Vis}}">
+                                    <TextBlock Text="{Binding AiPreviewText}" TextWrapping="Wrap" Margin="0,7,0,0" LineHeight="22"/>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
                         <WrapPanel Margin="0,0,0,10">
                             <Button Content="生成今日建议" Style="{StaticResource Primary}" Command="{Binding GenerateDecisionCommand}"/>
+                            <Button Content="取消请求" Style="{StaticResource Flat}" Margin="8,0,0,0" Command="{Binding CancelAiCommand}"
+                                    Visibility="{Binding AiBusy, Converter={StaticResource Vis}}"/>
                             <Button Content="撤回调整" Style="{StaticResource Flat}" Margin="8,0,0,0"
                                     Command="{Binding UndoApplyCommand}" Visibility="{Binding HasApplyUndo, Converter={StaticResource Vis}}"/>
                         </WrapPanel>
                         <TextBlock Text="{Binding AiStatus}" Foreground="#006B68" Margin="0,0,0,10" TextWrapping="Wrap"/>
-                        <TextBlock Text="还没有建议。在设置中接通 AI 服务后，可以按需生成。" Foreground="#56706B"
+                        <TextBlock Text="还没有建议。核对发送范围后，可按需生成。" Foreground="#56706B"
                                    Visibility="{Binding HasDecision, Converter={StaticResource VisInv}}"/>
                         <Border Background="#FFFFFF" CornerRadius="10" Padding="16" BorderBrush="#D8E3DA" BorderThickness="1"
                                 Visibility="{Binding HasDecision, Converter={StaticResource Vis}}">

@@ -143,6 +143,7 @@ public sealed partial class MainViewModel
         {
             meta = string.Join(" · ", new[]
             {
+                plan.AiPlanningDate == DateTime.Today.ToString("yyyy-MM-dd") ? "纳入今日建议" : null,
                 plan.DurationMin is null ? null : plan.DurationMin + " 分钟",
                 plan.Repeat == "none" ? null : plan.Repeat == "daily" ? "每天" : "每周",
                 plan.Priority == "high" ? "高优先" : plan.Priority == "low" ? "低优先" : null

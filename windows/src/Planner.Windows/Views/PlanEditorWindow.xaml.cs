@@ -9,14 +9,13 @@ namespace Planner.Windows.Views;
 
 public partial class PlanEditorWindow : Window
 {
-    private readonly Plan? _existing;
+    private readonly DateOnly _openedOn = DateOnly.FromDateTime(DateTime.Now);
 
     private readonly Func<PlanDraft, SaveResult> _save;
 
     public PlanEditorWindow(Plan? existing, Func<PlanDraft, SaveResult> save)
     {
         InitializeComponent();
-        _existing = existing;
         _save = save;
         if (existing is null || !PlanSchedule.IsScheduled(existing))
         {
@@ -37,6 +36,7 @@ public partial class PlanEditorWindow : Window
         NoteBox.Text = existing.Note;
         var unscheduled = !PlanSchedule.IsScheduled(existing);
         UnscheduledBox.IsChecked = unscheduled;
+        IncludeTodayBox.IsChecked = unscheduled && existing.AiPlanningDate == _openedOn.ToString("yyyy-MM-dd");
         if (!unscheduled)
         {
             if (StateValidator.TryParseDate(existing.Date, out var date)) DateBox.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
@@ -81,6 +81,7 @@ public partial class PlanEditorWindow : Window
     private void UpdateVisibility()
     {
         if (SchedulePanel is null || WeeklyPanel is null || EndPanel is null || RepeatBox is null) return;
+        IncludeTodayBox.Visibility = Unscheduled ? Visibility.Visible : Visibility.Collapsed;
         RepeatPanel.Visibility = Unscheduled ? Visibility.Collapsed : Visibility.Visible;
         EndPanel.Visibility = !Unscheduled && SelectedTag(RepeatBox) is "daily" or "weekly"
             ? Visibility.Visible : Visibility.Collapsed;
@@ -118,6 +119,13 @@ public partial class PlanEditorWindow : Window
         if (repeat != "none" && RepeatEndBox.SelectedDate is not null)
             repeatEnd = DateOnly.FromDateTime(RepeatEndBox.SelectedDate.Value).ToString("yyyy-MM-dd");
 
+        var includeToday = Unscheduled && IncludeTodayBox.IsChecked == true;
+        if (includeToday && DateOnly.FromDateTime(DateTime.Now) != _openedOn)
+        {
+            IncludeTodayBox.IsChecked = false;
+            Fail("已经跨日，请关闭后重新打开计划，或取消纳入后保存。");
+            return;
+        }
         var draft = new PlanDraft(
             TitleBox.Text,
             date, start, duration,
@@ -126,7 +134,7 @@ public partial class PlanEditorWindow : Window
             repeat,
             days,
             repeatEnd,
-            Unscheduled ? _existing?.AiPlanningDate : null);
+            includeToday ? _openedOn.ToString("yyyy-MM-dd") : null);
         var result = _save(draft);
         if (!result.Ok) { Fail(SaveFeedback.Describe(result)); return; }
         DialogResult = true;

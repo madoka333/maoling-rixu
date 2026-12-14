@@ -87,10 +87,7 @@ public static partial class StateValidator
         if (settings.Model.Length > MaxModelLength) errors.Add("settings.model.tooLong");
         if (settings.ApiBaseUrl.Length > 0)
         {
-            if (!Uri.TryCreate(settings.ApiBaseUrl, UriKind.Absolute, out var uri) ||
-                uri.Scheme != Uri.UriSchemeHttps || uri.Host.Length == 0 ||
-                settings.ApiBaseUrl.Any(char.IsWhiteSpace) || settings.ApiBaseUrl.Contains('\\') ||
-                uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0)
+            if (settings.ApiBaseUrl.Any(char.IsWhiteSpace) || !Services.AiEndpoint.TryResolve(settings.ApiBaseUrl, out _))
                 errors.Add("settings.url.invalid");
         }
     }
