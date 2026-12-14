@@ -32,6 +32,7 @@ public final class AiBridge implements AutoCloseable {
     private final Activity activity;
     private final WebView webView;
     private final ReminderBridge reminders;
+    private final BackupDocuments backups;
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
         2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<Runnable>(2));
     private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
@@ -42,6 +43,7 @@ public final class AiBridge implements AutoCloseable {
         this.activity = activity;
         this.webView = webView;
         this.reminders = new ReminderBridge(activity);
+        this.backups = new BackupDocuments(activity, webView);
     }
 
     @JavascriptInterface
@@ -90,6 +92,15 @@ public final class AiBridge implements AutoCloseable {
     @JavascriptInterface
     public String requestReminderPermission() {
         return closed ? "{\"ok\":false,\"error\":\"CLOSED\"}" : reminders.requestPermission();
+    }
+
+    @JavascriptInterface
+    public void saveBackup(String id, String name, String json) {
+        if (!closed) backups.request(id, name, json);
+    }
+
+    void onBackupResult(int resultCode, android.content.Intent data) {
+        if (!closed) backups.result(resultCode, data);
     }
 
     @JavascriptInterface
@@ -232,6 +243,7 @@ public final class AiBridge implements AutoCloseable {
     @Override
     public void close() {
         closed = true;
+        backups.close();
         workers.shutdownNow();
         deadlines.shutdownNow();
         for (HttpURLConnection connection : connections) connection.disconnect();
