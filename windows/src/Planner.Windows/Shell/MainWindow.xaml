@@ -205,7 +205,19 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Visibility="{Binding IsSettings, Converter={StaticResource Vis}}">
                     <StackPanel>
-                        <TextBlock Text="课表" FontWeight="Bold" Margin="0,0,0,8"/>
+                        <TextBlock Text="备份与恢复" FontWeight="Bold" Margin="0,0,0,8"/>
+                        <Border Background="#FFFFFF" CornerRadius="10" Padding="14" BorderBrush="#D8E3DA" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock Text="{Binding BackupSummary}" TextWrapping="Wrap" Foreground="#183B3A"/>
+                                <TextBlock Text="仅限 Windows 数据，文件不含本机服务配置和密钥。导入前会先核对数量。"
+                                           TextWrapping="Wrap" Margin="0,6,0,10" Foreground="#496561" FontSize="12"/>
+                                <WrapPanel>
+                                    <Button Content="导出备份" Style="{StaticResource Primary}" Command="{Binding ExportBackupCommand}" Margin="0,0,8,0"/>
+                                    <Button Content="导入备份" Style="{StaticResource Flat}" Command="{Binding ImportBackupCommand}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="课表" FontWeight="Bold" Margin="0,16,0,8"/>
                         <Border Background="#FFFFFF" CornerRadius="10" Padding="14" BorderBrush="#D8E3DA" BorderThickness="1">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">

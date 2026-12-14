@@ -4,10 +4,25 @@ using System.Text.RegularExpressions;
 namespace Planner.Core.Models;
 
 /// <summary>状态与记录的单一校验入口。UI、仓库、导入、AI 应用都必须经过这里。
-/// 规则对齐 Android schemaVersion 2 的 validation.js / course-schedule.js。</summary>
+/// Windows 独立使用 schemaVersion 2，并在反序列化之后验证不可为空的字段。</summary>
 public static partial class StateValidator
 {
     public const int CurrentSchemaVersion = 2;
+    private const long LastTimestamp = 253402300799999L;
+    private static bool InvalidTime(long? timestamp) => timestamp is < 0 or > LastTimestamp;
+
+    // Deserializers can populate non-nullable properties with explicit nulls.
+    private static bool MissingFields(AppState state) =>
+        state.Settings is not { ApiBaseUrl: not null, Model: not null, Theme: not null }
+        || state.Plans is null || state.Memos is null || state.Courses is null || state.Decisions is null
+        || state.Plans.Any(p => p is not { Note: not null, RepeatDays: not null })
+        || state.Memos.Any(m => m is null)
+        || state.Courses.Any(c => c is not { Note: not null, Location: not null, Weeks: not null })
+        || state.Decisions.Any(d => d?.Order is null || d.Order.Any(change => change is null))
+        || (state.CourseSchedule is { } schedule &&
+            (schedule is not { Winter: not null, Summer: not null, SummerStart: not null, WinterStart: not null }
+             || schedule.Winter.Any(p => p is null) || schedule.Summer.Any(p => p is null)));
+
     public const int MaxTitleLength = 80;
     public const int MaxPlanNoteLength = 1000;
     public const int MaxMemoLength = 2000;
@@ -40,6 +55,12 @@ public static partial class StateValidator
         if (state.SchemaVersion > CurrentSchemaVersion) errors.Add("schema.future");
         if (state.SchemaVersion < 1) errors.Add("schema.invalid");
 
+        if (MissingFields(state)) { errors.Add("state.required"); return errors; }
+        if (state.Plans.Any(p => InvalidTime(p.CreatedAt) || InvalidTime(p.UpdatedAt) || InvalidTime(p.CompletedAt))
+            || state.Memos.Any(m => InvalidTime(m.CreatedAt) || InvalidTime(m.UpdatedAt))
+            || state.Courses.Any(c => InvalidTime(c.CreatedAt) || InvalidTime(c.UpdatedAt))
+            || state.Decisions.Any(d => InvalidTime(d.CreatedAt) || InvalidTime(d.AppliedAt)))
+            errors.Add("state.timestamp");
         ValidateSettings(state.Settings, errors);
         ValidateTerm(state.Term, errors);
         ValidateSchedule(state.CourseSchedule, errors);
@@ -82,12 +103,15 @@ public static partial class StateValidator
         if (term.TotalWeeks is < 1 or > MaxWeeks) errors.Add("term.totalWeeks");
     }
 
+    private static bool ValidBoundary(string value) =>
+        MonthDayPattern().IsMatch(value) && TryParseDate("2000-" + value, out _);
+
     private static void ValidateSchedule(CourseSchedule? schedule, List<string> errors)
     {
         if (schedule is null) return;
         if (!ScheduleModes.Contains(schedule.Mode)) errors.Add("schedule.mode");
-        if (!MonthDayPattern().IsMatch(schedule.SummerStart)) errors.Add("schedule.summerStart");
-        if (!MonthDayPattern().IsMatch(schedule.WinterStart)) errors.Add("schedule.winterStart");
+        if (!ValidBoundary(schedule.SummerStart)) errors.Add("schedule.summerStart");
+        if (!ValidBoundary(schedule.WinterStart)) errors.Add("schedule.winterStart");
         ValidateSeason(schedule.Winter, "winter", errors);
         ValidateSeason(schedule.Summer, "summer", errors);
     }
@@ -134,6 +158,7 @@ public static partial class StateValidator
         }
         if (plan.Repeat == "weekly" && plan.RepeatDays.Count == 0) errors.Add("plan.repeatDays.empty");
 
+        if (plan.RepeatDays.Count > 7 || plan.RepeatDays.Distinct().Count() != plan.RepeatDays.Count) errors.Add("plan.repeatDays.invalid");
         if (plan.RepeatEndDate is not null && !TryParseDate(plan.RepeatEndDate, out _)) errors.Add("plan.repeatEnd.invalid");
         if (plan.RepeatEndDate is not null && plan.Date is not null &&
             string.CompareOrdinal(plan.RepeatEndDate, plan.Date) < 0) errors.Add("plan.repeatEnd.beforeStart");
@@ -174,10 +199,10 @@ public static partial class StateValidator
         {
             case "fixed":
                 if (!TryParseClock(course.Start, out _)) errors.Add("course.start");
-                if (course.DurationMin is < MinDurationMinutes or > MaxDurationMinutes) errors.Add("course.duration");
+                if (course.DurationMin is null or < MinDurationMinutes or > MaxDurationMinutes) errors.Add("course.duration");
                 break;
             case "periods":
-                if (course.StartPeriod is < 1 or > 20 || course.EndPeriod is < 1 or > 20) errors.Add("course.periods");
+                if (course.StartPeriod is null or < 1 or > 20 || course.EndPeriod is null or < 1 or > 20) errors.Add("course.periods");
                 else if (course.EndPeriod < course.StartPeriod) errors.Add("course.periods.order");
                 break;
         }
@@ -188,7 +213,8 @@ public static partial class StateValidator
         if (string.IsNullOrWhiteSpace(decision.Id) || !decision.Id.StartsWith("de_", StringComparison.Ordinal))
             errors.Add("decision.id");
         else if (!ids.Add(decision.Id)) errors.Add("decision.id.duplicate");
-        if (decision.CreatedAt < 0) errors.Add("decision.createdAt");
+        if (decision.Verdict?.Length > 200 || decision.Summary?.Length > 1000 || decision.Model?.Length > MaxModelLength)
+            errors.Add("decision.length");
         if (string.IsNullOrWhiteSpace(decision.ContextHash)) errors.Add("decision.contextHash");
         if (string.IsNullOrWhiteSpace(decision.Model)) errors.Add("decision.model");
         if (decision.Order.Count > 40) { errors.Add("decision.order.tooMany"); return; }
