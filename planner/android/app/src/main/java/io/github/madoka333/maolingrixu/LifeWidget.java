@@ -201,11 +201,12 @@ public class LifeWidget extends AppWidgetProvider {
         R.id.life_config,
         PendingIntent.getActivity(
             c, id, configure, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-    if (Build.VERSION.SDK_INT >= 31 && "auto".equals(theme)) autoPalette(v, content);
+    if ("auto".equals(theme)) autoPalette(v, content);
     return v;
   }
 
   private static void autoPalette(RemoteViews v, WidgetContent content) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
     v.setInt(R.id.life_root, "setBackgroundResource", R.drawable.widget_wish_auto);
     v.setInt(R.id.life_open, "setBackgroundResource", R.drawable.widget_button_wish_auto);
     for (int id : new int[] {R.id.life_title, R.id.life_value, R.id.life_back_value})
