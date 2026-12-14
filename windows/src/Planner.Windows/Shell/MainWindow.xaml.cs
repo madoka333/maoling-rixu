@@ -38,7 +38,30 @@ public partial class MainWindow : Window
     private bool OpenState(StateSession session, JsonStateRepository repository)
     {
         var result = session.Open();
-        if (result.IsValid || result.Status == StateLoadStatus.Missing) return true;
+        if (result.IsValid) return true;
+        if (result.Status == StateLoadStatus.Missing)
+        {
+            if (!File.Exists(repository.PreviousPath)) return true;
+            try
+            {
+                var previous = WindowsBackup.Preview(session, repository.PreviousPath);
+                var choice = MessageBox.Show(
+                    "找不到当前数据文件，发现上一份本机快照。\n\n" + previous.Summary
+                    + "\n\n要恢复这些记录吗？服务地址和模型需重新设置。选择否会退出并保留快照。",
+                    "猫铃日序 · 恢复快照", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                if (choice == MessageBoxResult.Yes)
+                {
+                    if (previous.Apply(out _).Ok) return true;
+                    MessageBox.Show("恢复未写入，快照已保留。请检查其他窗口和写入权限。", "猫铃日序");
+                }
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show("找不到当前数据，上一份快照也无法读取。请先保留数据目录，文件未改动。", "猫铃日序");
+            }
+            Application.Current.Shutdown(1);
+            return false;
+        }
 
         var exportPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
@@ -48,7 +71,7 @@ public partial class MainWindow : Window
             "\n\n是否把原始文件复制到桌面以便自救？",
             "猫铃日序 · 数据无法读取",
             MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
+            MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes)
         {
             var ok = repository.TryExportRaw(exportPath, out var detail);

@@ -51,7 +51,7 @@ public sealed class JsonStateRepository : IStateRepository
         try
         {
             if (!File.Exists(path))
-                return isMain ? StateLoadResult.Missing(path) : StateLoadResult.Missing(path);
+                return StateLoadResult.Missing(path);
             text = File.ReadAllText(path);
         }
         catch (Exception ex)
@@ -62,14 +62,21 @@ public sealed class JsonStateRepository : IStateRepository
         if (string.IsNullOrWhiteSpace(text))
             return StateLoadResult.Corrupt("empty", path);
 
-        var ambiguous = DetectAmbiguousNaming(text);
-        if (ambiguous is not null)
-            return StateLoadResult.Corrupt("naming.ambiguous:" + ambiguous, path);
-
         AppState? state;
         try
         {
-            state = JsonSerializer.Deserialize<AppState>(text, ReadOptions);
+            using var document = JsonDocument.Parse(text);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Null) return StateLoadResult.Corrupt("root.null", path);
+            if (root.ValueKind != JsonValueKind.Object || HasDuplicateNames(root))
+                return StateLoadResult.Corrupt("naming.ambiguous", path);
+            var fields = root.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!fields.Contains("schemaVersion") || fields.Contains("platform"))
+                return StateLoadResult.Corrupt("state.format", path);
+            state = root.Deserialize<AppState>(ReadOptions);
+            if (state?.SchemaVersion <= StateValidator.CurrentSchemaVersion
+                && (!fields.Contains("plans") || !fields.Contains("memos")))
+                return StateLoadResult.Corrupt("state.incomplete", path);
         }
         catch (JsonException ex)
         {
@@ -144,35 +151,28 @@ public sealed class JsonStateRepository : IStateRepository
         try
         {
             if (!File.Exists(_mainPath)) { detail = "state.missing"; return false; }
-            File.Copy(_mainPath, destinationPath, overwrite: true);
+            File.Copy(_mainPath, destinationPath, overwrite: false);
             detail = destinationPath;
             return true;
         }
         catch (Exception ex) { detail = ex.GetType().Name; return false; }
     }
 
-    /// <summary>同时出现 PascalCase 与 camelCase 的同义键时拒绝读取，避免静默取错值。</summary>
-    internal static string? DetectAmbiguousNaming(string json)
+    internal static bool HasDuplicateNames(JsonElement element)
     {
-        try
+        if (element.ValueKind == JsonValueKind.Object)
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var property in document.RootElement.EnumerateObject()) names.Add(property.Name);
-            foreach (var name in names)
-            {
-                var lower = char.ToLowerInvariant(name[0]) + name[1..];
-                var upper = char.ToUpperInvariant(name[0]) + name[1..];
-                if (name != lower && names.Contains(lower)) return name + "/" + lower;
-                if (name != upper && names.Contains(upper)) return name + "/" + upper;
-            }
-            return null;
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in element.EnumerateObject())
+                if (property.Name.Length == 0 || !names.Add(property.Name) || HasDuplicateNames(property.Value))
+                    return true;
         }
-        catch (JsonException)
+        else if (element.ValueKind == JsonValueKind.Array)
         {
-            return null;   // 交给后续反序列化给出确定的 Corrupt
+            foreach (var item in element.EnumerateArray())
+                if (HasDuplicateNames(item)) return true;
         }
+        return false;
     }
 
     private static void WriteDurable(string path, string content)
