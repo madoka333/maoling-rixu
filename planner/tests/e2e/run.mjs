@@ -2174,7 +2174,7 @@ await test('today timeline: paging preserves shell, actions and day boundaries',
   await withPage(seed, async page => {
     assert.equal(await page.locator('.tl-row').count(), 50);
     assert.match(await page.locator('[data-timeline-count]').innerText(), /50 \/ 125/);
-    assert.match(await page.locator('main').innerText(), /125 项待办/);
+    assert.match(await page.locator('main').innerText(), /今天还剩 125 件/);
     assert.match(await page.locator('.next-card').innerText(), /时间线 124/);
     assert.equal(await page.locator('#today-timeline .now-row').count(), 0);
     await page.evaluate(() => { window.__timelineNodes = [document.querySelector('main'), document.querySelector('.now-clock'), document.querySelector('.next-card')]; });
@@ -2188,6 +2188,7 @@ await test('today timeline: paging preserves shell, actions and day boundaries',
     await page.locator('.tl-row', { hasText: '时间线 100' }).locator('[data-action="toggle-plan"]').click();
     await confirmPlanIfAsked(page);
     assert.equal((await state(page)).plans.find(p => p.id === 'pl_timeline_100').status, 'done');
+    assert.match(await page.locator('main').innerText(), /今天还剩 124 件/);
     await page.clock.setSystemTime(new Date(2026, 9, 28, 12, 1));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await page.locator('.tl-row').count(), 125);
@@ -2195,6 +2196,7 @@ await test('today timeline: paging preserves shell, actions and day boundaries',
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await page.locator('.tl-row').count(), 50);
     assert.match(await page.locator('[data-timeline-count]').innerText(), /50 \/ 70/);
+    assert.match(await page.locator('main').innerText(), /今天还剩 70 件/);
     assert.equal(await page.locator('#today-timeline [data-action="more-rows"]').count(), 1);
     assert.match(await page.locator('.tl-row').first().innerText(), /次日计划/);
   }, { clock });
