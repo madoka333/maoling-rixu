@@ -1,6 +1,6 @@
 import { AppError } from '../core/errors.js';
 let sequence = 0;
-// Install once at boot. Does not replace DSH's existing back handler.
+// Install once at boot. Keep the app's back handler intact.
 export function createNativeTransport(host = globalThis) {
   const pending = new Map();
   const bridge = host.RixuBridge ?? (host.RixuBridge = {});

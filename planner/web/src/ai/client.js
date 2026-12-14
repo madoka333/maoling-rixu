@@ -1,13 +1,13 @@
+import { chatEndpoint, protectedKey } from '../core/credentials.js';
 import { AppError, assert } from '../core/errors.js';
 import { settingsFields } from '../domain/validation.js';
 const LIMIT = 1024 * 1024;
 const BODY_LIMIT = 2 * 1024 * 1024;
 export function normalizeEndpoint(base) {
-  const clean = settingsFields({ apiBaseUrl: base }).apiBaseUrl.replace(/\/+$/, '');
-  assert(clean, '请先配置 AI 服务地址', 'NOT_CONFIGURED');
-  return clean.endsWith('/chat/completions') ? clean : `${clean}/chat/completions`;
+  return chatEndpoint(settingsFields({ apiBaseUrl: base }).apiBaseUrl);
 }
 export async function browserPost(url, headers, body, signal, fetchFn = globalThis.fetch) {
+  assert(!headers.credentialEnvelope, '设备凭证不能通过浏览器发送', 'KEY_PROTECTION');
   const response = await fetchFn(url, { method: 'POST', headers, body, signal, redirect: 'error',
     credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (Number(response.headers.get('content-length')) > LIMIT) {
@@ -31,17 +31,20 @@ export async function browserPost(url, headers, body, signal, fetchFn = globalTh
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   return { ok: response.ok, status: response.status, body: new TextDecoder().decode(bytes) };
 }
-export function createAiClient({ post = browserPost, timeoutMs = 75000 } = {}) {
+export function createAiClient({ post = browserPost, timeoutMs = 75000, nativeCredentials = false } = {}) {
   async function request(config, messages, { signal, maxTokens = 1200 } = {}) {
     const settings = settingsFields(config), url = normalizeEndpoint(settings.apiBaseUrl);
     assert(settings.model, '请先填写模型名', 'NOT_CONFIGURED');
+    const sealed = protectedKey(settings.apiKey);
+    assert(!sealed || nativeCredentials, '请在此设备上重新配置密钥', 'KEY_PROTECTION');
     const controller = new AbortController();
     let timedOut = false, timer;
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) controller.abort();
     const headers = { 'Content-Type': 'application/json' };
-    if (settings.apiKey) headers.Authorization = `Bearer ${settings.apiKey}`;
+    if (sealed) headers.credentialEnvelope = settings.apiKey;
+    else if (settings.apiKey) headers.Authorization = `Bearer ${settings.apiKey}`;
     const body = JSON.stringify({ model: settings.model, messages, temperature: 0.2,
       max_tokens: maxTokens, stream: false });
     assert(new TextEncoder().encode(body).length <= BODY_LIMIT, '请求体超过 2 MB，请换更小的图片', 'REQUEST_TOO_LARGE');
