@@ -13,7 +13,7 @@ public sealed record PlanRow(string Id, string When, string Title, string Meta, 
 
 public sealed record CourseRow(string Id, string When, string Title, string Meta);
 
-public sealed class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
     private readonly StateSession _session;
     private readonly PlanService _plans;
@@ -49,6 +49,8 @@ public sealed class MainViewModel : ObservableObject
         TogglePinCommand = new RelayCommand(parameter => TogglePin(parameter as MemoRow));
         DeleteMemoCommand = new RelayCommand(parameter => DeleteMemo(parameter as MemoRow));
         UndoCommand = new RelayCommand(Undo);
+        ExportBackupCommand = new RelayCommand(ExportBackup);
+        ImportBackupCommand = new RelayCommand(ImportBackup);
         RefreshCommand = new RelayCommand(Refresh);
         GoTodayCommand = new RelayCommand(() => Navigate("today"));
         GoPlansCommand = new RelayCommand(() => Navigate("plans"));
@@ -232,6 +234,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasTodayCourses));
         OnPropertyChanged(nameof(IsEmptyToday));
         OnPropertyChanged(nameof(Version));
+        OnPropertyChanged(nameof(BackupSummary));
         NotifyAi();
     }
 
@@ -563,14 +566,14 @@ public sealed class MainViewModel : ObservableObject
 
     public string TermStart
     {
-        get => _session.State.Term?.StartDate ?? string.Empty;
+        get => _termStartDraft;
         set => Set(ref _termStartDraft, value);
     }
     private string _termStartDraft = string.Empty;
 
     public string TermWeeks
     {
-        get => _session.State.Term?.TotalWeeks.ToString() ?? string.Empty;
+        get => _termWeeksDraft;
         set => Set(ref _termWeeksDraft, value);
     }
     private string _termWeeksDraft = string.Empty;
