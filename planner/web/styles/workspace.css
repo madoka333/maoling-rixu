@@ -433,7 +433,7 @@ body.sheet-open :is(.topbar, .bottom-nav, .side-rail) { backdrop-filter: none !i
 /* render() 只在切换页面时去掉 .no-enter：勾选、保存、每分钟刷新重建的 DOM 不再整页重播入场。 */
 #app.no-enter :is(.page-enter, .plan-group, .memo-card, .stamp, .plan-check.done) { animation: none !important; }
 @media (prefers-reduced-motion: no-preference) {
-  #app.no-enter main[data-route="plans"] .plan-check.done.just-done { animation: check-pop 220ms cubic-bezier(0.3, 0.7, 0.3, 1) !important; }
+  #app.no-enter main :is(.plan-check, .tl-check).done.just-done { animation: check-pop 220ms cubic-bezier(0.3, 0.7, 0.3, 1) !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .sheet, .sheet-layer > .sheet, .stamp, .now-pulse::before, .plan-group, .memo-card { animation: none !important; }
