@@ -10,7 +10,9 @@ await mkdir(out, { recursive: true });
 const { server, port } = await startRixuServer(0), base = 'http://127.0.0.1:' + port;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined), headless: true, args: ['--no-sandbox'] });
 function seedFor(status = 'active', target = 100000) {
-  const seed = buildSeed({ withData: true }), data = new Map([[STORAGE_KEY, JSON.stringify(seed)]]);
+  const seed = buildSeed({ withData: true });
+  seed.plans[0].date = localDate();
+  const data = new Map([[STORAGE_KEY, JSON.stringify(seed)]]);
   const app = createRixu({ host: {}, storage: createStorage(() => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) })) });
   app.rewards.enable(true);
   const wish = status === 'missing' ? null : app.rewards.save({ title: '周末旅行', targetUnits: target });
@@ -76,14 +78,51 @@ try {
   for (const status of ['missing', 'paused', 'achieved', 'claimed', 'disabled']) {
     const seed = seedFor(status), id = seed.plans[0].id;
     await run(seed, async p => {
-      await tick(p, id); assert.equal(await p.locator('#plan-completion-points').isDisabled(), true);
-      assert.match(await p.locator('.sheet').innerText(), /仍可完成计划/);
-      assert.equal(await p.getByRole('button', { name: '前往心愿设置' }).count(), 1);
-      await confirm(p); const s = await read(p); assert.equal(s.plans[0].status, 'done'); assert.deepEqual(s.life.entries, seed.life.entries);
+      await tick(p, id);
+      assert.equal(await p.locator('#plan-completion-form').count(), 0);
+      const s = await read(p);
+      assert.equal(s.plans[0].status, 'done');
+      assert.deepEqual(s.life.entries, seed.life.entries);
+      const receipt = s.life.completions.find(c => c.kind === 'plan' && c.sourceId === id && c.active);
+      assert.equal(receipt.units, 0);
+      assert.equal(receipt.rule, null);
+      await p.locator('.toast-undo').click();
+      const undone = await read(p);
+      assert.equal(undone.plans[0].status, 'todo');
+      assert.equal(undone.life.completions.find(c => c.id === receipt.id).active, false);
+      assert.deepEqual(undone.life.entries, seed.life.entries);
+      await tick(p, id);
+      await p.reload();
+      assert.equal((await read(p)).plans[0].status, 'done');
       if (status === 'missing') await p.screenshot({ path: out + '/no-wish-zero-completed.png', fullPage: true });
     });
   }
   console.log('PASS no/paused/achieved/claimed/disabled wishes never block zero-point plan completion');
+  await run(seedFor('disabled'), async p => {
+    const data = await read(p);
+    const [now, , future] = data.plans;
+    await tick(p, future.id);
+    assert.match(await p.locator('.sheet').innerText(), /提前完成计划/);
+    assert.ok((await p.locator('.plan-completion-task').innerText()).includes(future.date));
+    await p.keyboard.press('Escape');
+    assert.equal((await read(p)).plans[2].status, 'todo');
+    const toggle = p.locator('[data-action=toggle-plan][data-id="' + now.id + '"]').first();
+    await toggle.focus();
+    await p.keyboard.press('Enter');
+    assert.equal(await p.evaluate(() => document.activeElement?.dataset.id), now.id);
+    await p.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'maolingrixu.state.v1') { Storage.prototype.setItem = write; throw Error('quota'); }
+        return write.call(this, key, value);
+      };
+    });
+    await p.locator('.toast-undo').click();
+    assert.equal((await read(p)).plans[0].status, 'done');
+    await p.getByRole('button', { name: '重试撤回' }).click();
+    assert.equal((await read(p)).plans[0].status, 'todo');
+  });
+  console.log('PASS future date cancel, keyboard focus and retry after failed quick undo');
   await run(seedFor('active', 100), async p => {
     const id = (await read(p)).plans[0].id; await tick(p, id); await p.locator('#plan-completion-points').fill('1'); await confirm(p);
     await p.locator('.wish-celebration').waitFor({ state: 'visible' }); assert.equal((await read(p)).life.rewards[0].status, 'achieved');

@@ -1,6 +1,7 @@
 import { renderObjectives, renderObjectiveSheet, objectiveSummary, goalTabs, amount } from './screens/objectives.js';
 import { createObjectiveController } from './ui/objective-controller.js';
 import { effortContext } from './domain/objectives.js';
+import { commitCompletion, completionDraft, completionUnits } from './domain/plan-checkoff.js';
 import { renderPlanCompletion } from './screens/plan-completion.js';
 import { createDraftCache } from './ui/drafts.js';
 import { renderRewards, renderRoutines, renderSteps, renderStats, lifeSummary, points } from './screens/life.js';
@@ -935,41 +936,47 @@ function openLifeCreation(route, panel) {
 function togglePlan(planId, date = localDate()) {
   const plan = state.plans.find(p => p.id === planId);
   if (!plan) return toast('计划已不存在');
-  const done = isDoneOn(plan, date);
-  const isToday = date === localDate();
-  if (!done) {
-    if (ui.sheet?.type === 'plan-complete' && ui.sheet.planId === planId) return;
-    const wish = currentReward(state.life);
-    openSheet({ type: 'plan-complete', planId, planTitle: plan.title, date, rewardId: state.life.enabled && wish?.status === 'active' ? wish.id : null, requestId: makeLifeId('pc'), effortRef: effortContext(state, plan, date)?.ref ?? null });
-    return;
-  }
+  if (ui.sheet?.type === 'plan-complete') return;
   try {
-    const before = state.life.entries.reduce((n, e) => n + e.units, 0);
-    app.plans.setDone(planId, !done, date);
-    const delta = state.life.entries.reduce((n, e) => n + e.units, 0) - before;
-    toast((delta ? (delta > 0 ? '+' : '') + (delta / 100) + ' 分 · ' : '') + (done ? '已恢复为待办' : ((plan.repeat ?? 'none') !== 'none'
-      ? (isToday ? '今天已完成' : '已标记完成') : '计划完成')),
-      done ? null : async () => { app.plans.setDone(planId, false, date); render(); });
-    render();
-    // 整页不再重放动画后，只给刚勾选的那一个按钮保留完成反馈。
-    if (!done) ROOT.querySelectorAll('.plan-check.done[data-id="' + CSS.escape(planId) + '"]').forEach(el => el.classList.add('just-done'));
+    if (isDoneOn(plan, date)) {
+      const before = state.life.entries.reduce((n, e) => n + e.units, 0);
+      app.plans.setDone(planId, false, date);
+      const delta = state.life.entries.reduce((n, e) => n + e.units, 0) - before;
+      render();
+      toast('已恢复为待办' + (delta ? ' · ' + points(delta) + ' 分' : ''));
+      return;
+    }
+    const draft = completionDraft(state, plan, date);
+    if (draft.needsConfirmation) openSheet(draft);
+    else finishPlan(draft);
   } catch (e) { toast(errorMessage(e)); }
+}
+
+function finishPlan(draft, units = 0, effort = null) {
+  const result = commitCompletion(app, draft, units, effort);
+  if (ui.sheet === draft) closeSheet();
+  render();
+  const selector = '[data-action="toggle-plan"][data-id="' + CSS.escape(draft.planId) + '"]';
+  ROOT.querySelectorAll(selector + '.done').forEach(el => el.classList.add('just-done'));
+  const message = result.units ? '计划已完成 · +' + points(result.units) + ' 分'
+    : draft.rewardId ? '计划已完成 · 本次未加分' : '计划已完成';
+  const restored = effort?.units ? '已恢复为待办，投入记录已保留' : '已恢复为待办';
+  toast(message, contentUndoAction(result.undo, restored));
+  if (!sheetState.pointerOpened && !draft.needsConfirmation) {
+    const check = ROOT.querySelector(selector + '.done');
+    (check || TOAST.querySelector('.toast-undo'))?.focus({ preventScroll: true });
+  }
 }
 
 function submitPlanCompletion(form) {
   const draft = ui.sheet;
   if (draft?.type !== 'plan-complete') return;
   try {
-    const raw = form.elements.points.disabled ? '0' : form.elements.points.value.trim();
-    if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) throw Error('请输入 0–100000 分，最多两位小数');
-    const [whole, fraction = ''] = raw.split('.');
-    const units = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-    if (!Number.isSafeInteger(units) || units > 10_000_000) throw Error('本次积分不能超过 100000 分');
-    const before = state.life.entries.reduce((n, e) => n + e.units, 0);
-    app.plans.setDone(draft.planId, true, draft.date, { units, rewardId: draft.rewardId, requestId: draft.requestId, effort: form.elements.effortUnits && !form.elements.effortUnits.disabled ? { units: parseEffortUnits(form.elements.effortUnits.value), ...draft.effortRef } : null });
-    const delta = state.life.entries.reduce((n, e) => n + e.units, 0) - before;
-    closeSheet(); render();
-    toast('计划已完成' + (delta ? ' · +' + points(delta) + ' 分' : ' · 本次未加分'), () => { app.plans.setDone(draft.planId, false, draft.date); render(); });
+    const input = form.elements.points;
+    const units = input && !input.disabled ? completionUnits(input.value) : 0;
+    const effort = form.elements.effortUnits;
+    finishPlan(draft, units, effort && !effort.disabled
+      ? { units: parseEffortUnits(effort.value), ...draft.effortRef } : null);
   } catch (e) {
     const error = form.querySelector('[data-completion-error]');
     if (error) { error.textContent = errorMessage(e); error.classList.add('show'); }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRixu, createStorage, STORAGE_KEY, emptyState, exportBackup, parseBackup, isDoneOn } from '../../web/src/index.js';
+import { completionDraft, completionUnits, commitCompletion } from '../../web/src/domain/plan-checkoff.js';
 import { rewardTotal, completionKey } from '../../web/src/domain/rewards.js';
 
 function setup(raw = null) {
@@ -104,4 +105,57 @@ test('new receipt backups reject forged identity and multiple active awards; v5 
   assert.throws(() => parseBackup(JSON.stringify(duplicate)), /重复结算/);
   const raw = emptyState(); raw.schemaVersion = 4; const old = JSON.stringify(raw), g = setup(old); g.fail(STORAGE_KEY + '.before-v5');
   assert.throws(() => g.app.rewards.enable(true), /保存/); assert.equal(g.map.get(STORAGE_KEY), old);
+});
+
+test('quick checkoff is atomic on persistence failure and retry never duplicates a receipt', () => {
+  const f = setup(); f.plan();
+  const draft = completionDraft(f.state(), f.state().plans[0], undefined, '2026-11-10');
+  assert.equal(draft.needsConfirmation, false);
+  f.fail(STORAGE_KEY);
+  assert.throws(() => commitCompletion(f.app, draft), /保存/);
+  assert.equal(f.state().plans[0].status, 'todo');
+  f.fail('');
+  const result = commitCompletion(f.app, draft);
+  commitCompletion(f.app, draft);
+  assert.equal(f.life().completions.length, 1);
+  assert.equal(f.life().entries.length, 0);
+  f.fail(STORAGE_KEY);
+  assert.throws(result.undo, /保存/);
+  assert.equal(f.state().plans[0].status, 'done');
+  f.fail('');
+  result.undo();
+  assert.equal(f.state().plans[0].status, 'todo');
+});
+
+test('a stale undo cannot retract a later round even when timestamps are equal', () => {
+  const f = setup(); f.plan();
+  const complete = () => commitCompletion(f.app, completionDraft(f.state(), f.state().plans[0], undefined, '2026-11-10'));
+  const first = complete();
+  first.undo();
+  const second = complete();
+  assert.throws(first.undo, /变化/);
+  assert.equal(f.state().plans[0].status, 'done');
+  assert.deepEqual(f.life().completions.map(c => c.active), [false, true]);
+  second.undo();
+  assert.equal(f.state().plans[0].status, 'todo');
+});
+
+test('future plans, reward entry and recurring dates retain their own confirmation rules', () => {
+  const f = setup(); f.plan({ date: '2026-11-11' });
+  const draft = () => completionDraft(f.state(), f.state().plans[0], '2026-11-10', '2026-11-10');
+  assert.equal(draft().future, true);
+  assert.equal(draft().date, '2026-11-11');
+  assert.equal(draft().needsConfirmation, true);
+  f.app.plans.update(f.state().plans[0].id, { date: '2026-11-01', repeat: 'daily' });
+  assert.equal(draft().date, '2026-11-10');
+  assert.equal(draft().needsConfirmation, false);
+  const rewardId = f.wish();
+  assert.equal(draft().rewardId, rewardId);
+  assert.equal(draft().needsConfirmation, true);
+  const result = commitCompletion(f.app, draft(), completionUnits(' 2.05 '));
+  assert.equal(result.units, 205);
+  assert.equal(rewardTotal(f.life(), rewardId), 205);
+  result.undo();
+  assert.equal(rewardTotal(f.life(), rewardId), 0);
+  for (const invalid of ['-1', '1.009', '1e3', '100000.01', '']) assert.throws(() => completionUnits(invalid));
 });
