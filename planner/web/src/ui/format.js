@@ -55,7 +55,7 @@ export function planWhen(plan, now = Date.now()) {
     const start = startMs(plan), end = endMs(plan);
     if (plan.status === 'done') return '已完成';
     if (now < start) return '还有 ' + humanSpan(start - now);
-    if (now <= end) return '进行中';
+    if (now < end) return '进行中';
     return '已过 ' + humanSpan(end - now);
   } catch { return ''; }
 }

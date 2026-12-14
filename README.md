@@ -6,6 +6,13 @@
   <p><a href="#开始使用">开始使用</a> · <a href="#从源码构建">构建与测试</a> · <a href="PRIVACY.md">隐私</a> · <a href="README.en.md">English</a></p>
 </div>
 
+<p align="center">
+  <img src="docs/art/today.png" width="29%" alt="今日安排和下一件事">
+  <img src="docs/art/night.png" width="29%" alt="深色模式的时间线">
+  <img src="docs/art/tools.png" width="29%" alt="常用工具和设置">
+</p>
+<p align="center"><sub>浏览器移动宽度预览 · 数据均为虚构示例</sub></p>
+
 ## 开始使用
 
 1. 在「计划」写下第一件事。确定时间的安排会出现在今日时间线，还没定时间的想法可以先留下来。

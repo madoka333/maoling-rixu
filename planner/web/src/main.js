@@ -1,11 +1,12 @@
 import { saveBackup } from './ui/save-backup.js';
-import { renderObjectives, renderObjectiveSheet, objectiveSummary, goalTabs, amount } from './screens/objectives.js';
+import { enterRoute, parentRoute } from './ui/navigation.js';
+import { renderObjectives, renderObjectiveSheet, goalTabs, amount } from './screens/objectives.js';
 import { createObjectiveController } from './ui/objective-controller.js';
 import { effortContext } from './domain/objectives.js';
 import { commitCompletion, completionDraft, completionUnits } from './domain/plan-checkoff.js';
 import { renderPlanCompletion } from './screens/plan-completion.js';
 import { createDraftCache } from './ui/drafts.js';
-import { renderRewards, renderRoutines, renderSteps, renderStats, lifeSummary, points } from './screens/life.js';
+import { renderRewards, renderRoutines, renderSteps, renderStats, points } from './screens/life.js';
 import { currentReward, rewardTotal } from './domain/rewards.js';
 import { id as makeLifeId } from './core/id.js';
 import { createLifeController } from './ui/life-controller.js';
@@ -24,7 +25,6 @@ import { renderLedger, renderLedgerSheet } from './screens/ledger.js';
 import { parseLedgerAmount } from './domain/ledger.js';
 import { validDate } from './core/date.js';
 import { renderImportantDays, renderImportantDaySheet } from './screens/important-days.js';
-import { importantDayCountdown } from './domain/important-days.js';
 import { createPlanReminderController, showPlanReminderDialog } from './ui/reminders.js';
 import { renderPlans, renderPlanResults, renderPlanSheet, planConflictMessage } from './screens/plans.js';
 import { renderMemos, renderMemoSheet, renderMemoResults } from './screens/memos.js';
@@ -63,7 +63,7 @@ let chromeDark = null;
 
 const ui = {
   route: 'today',
-  lastTab: 'today',
+  trail: ['today'],
   sheet: null,
   planFilter: 'all',
   planQuery: '',
@@ -302,8 +302,7 @@ function render(options = {}) {
   // 外壳（侧栏/顶栏/底栏）是带实时玻璃的 fixed 层：内容没变就不重建，只换 <main>。
   const head = sideRail(context) + topbar(context);
   const foot = bottomNav(ui.route);
-  const dayPreview = ui.route === 'today' && state.importantDays.length ? '<a class="unscheduled-strip" href="#/important-days"><span>重要日</span><span>' + state.importantDays.slice().map(day => ({ day, c: importantDayCountdown(day, context.now) })).sort((a, b) => Math.abs(a.c.days ?? Infinity) - Math.abs(b.c.days ?? Infinity)).slice(0, 2).map(({ day, c }) => esc(day.title + ' · ' + c.label)).join(' / ') + '</span></a>' : '';
-  const body = storageBanner() + dayPreview + (ui.route === 'today' ? objectiveSummary(state) + lifeSummary(state, context.now) : '') + screen;
+  const body = storageBanner() + screen;
   const main = ROOT.querySelector(':scope > main');
   if (main && head === shellCache.head && foot === shellCache.foot) {
     main.dataset.route = ui.route;
@@ -957,7 +956,8 @@ function finishPlan(draft, units = 0, effort = null) {
   const result = commitCompletion(app, draft, units, effort);
   if (ui.sheet === draft) closeSheet();
   render();
-  const selector = '[data-action="toggle-plan"][data-id="' + CSS.escape(draft.planId) + '"]';
+  const selector = '[data-action="toggle-plan"][data-id="' + CSS.escape(draft.planId) + '"]' +
+    ':is(:not([data-date]),[data-date="' + CSS.escape(draft.date) + '"])';
   ROOT.querySelectorAll(selector + '.done').forEach(el => el.classList.add('just-done'));
   const message = result.units ? '计划已完成 · +' + points(result.units) + ' 分'
     : draft.rewardId ? '计划已完成 · 本次未加分' : '计划已完成';
@@ -1895,7 +1895,7 @@ function onHashChange() {
   ui.lifePanel = pendingLifeCreation?.route === next ? pendingLifeCreation.panel : null;
   pendingLifeCreation = null;
   ui.route = next;
-  if (['today', 'plans', 'memos', 'ai'].includes(next)) ui.lastTab = next;
+  ui.trail = enterRoute(ui.trail, next);
   invalidateSettingsTest(true);
   if (next === 'settings') {
     ui.settingsDraft = null;
@@ -2486,7 +2486,7 @@ function onKeyDown(event) {
 
 function clockFocusSelector(active) {
   if (!active || !ROOT.contains(active)) return null;
-  const attrs = ['data-action', 'data-nav', 'data-id', 'data-value', 'href']
+  const attrs = ['data-action', 'data-nav', 'data-id', 'data-date', 'data-value', 'href']
     .filter(key => active.hasAttribute(key));
   if (!attrs.length) return null;
   const scope = active.closest('.head-actions') ? '.head-actions ' : active.closest('.empty') ? '.empty ' : active.closest('main') ? 'main ' : '';
@@ -2522,13 +2522,10 @@ function back() {
   if (achievementDialog) { achievementDialog.close(); return true; }
   if (ui.lifePanel) { ui.lifePanel = null; render(); return true; }
   if (ui.sheet) { closeSheet(); return true; }
-  if (ui.route === 'goals') { navigate('plans'); return true; }
-  if (ui.route === 'steps') { navigate('today'); return true; }
-  if (ui.route === 'wish-stats') { navigate('rewards'); return true; }
-  if (['settings', 'ledger', 'important-days', 'rewards', 'routines'].includes(ui.route)) { navigate('more'); return true; }
-  if (ui.route === 'more') { navigate(ui.lastTab || 'today'); return true; }
-  if (ui.route !== 'today') { navigate('today'); return true; }
-  return false;
+  const parent = parentRoute(ui.trail);
+  if (!parent) return false;
+  navigate(parent);
+  return true;
 }
 
 function init() {
@@ -2538,7 +2535,7 @@ function init() {
     try { history.replaceState(null, '', '#/today'); } catch (e) { /* file:// may reject */ }
   }
   ui.route = routeFromHash();
-  ui.lastTab = ui.route === 'settings' ? 'today' : ui.route;
+  ui.trail = enterRoute([], ui.route);
   window.RixuBridge = window.RixuBridge || {};
   window.RixuBridge.back = back;
   window.RixuBridge.resolveClipboard = (requestId, ok) => {

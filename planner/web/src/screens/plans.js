@@ -107,8 +107,8 @@ export function renderPlans(ctx) {
   const todayOpen = open.filter(p => p.dailyMin != null ? !isDoneOn(p, today) && !isDailyGoalPlanned(p, today, state.plans) : isScheduled(p) && ((p.repeat ?? 'none') !== 'none' ? occursOn(p, today) && !isDoneOn(p, today) : p.date === today));
   const totalMin = open.reduce((sum, p) => sum + (isScheduled(p) ? p.durationMin : p.dailyMin != null && !isDailyGoalPlanned(p, today, state.plans) && !isDoneOn(p, today) ? p.dailyMin : 0), 0);
   const header = pageHead({
-    title: '所有要发生的事。',
-    lede: state.plans.length ? counts.todo + ' 项待办 · ' + counts.done + ' 项完成 · 预计 ' + humanDuration(totalMin) : '先把下一件写下来，再谈顺序。',
+    title: '我的计划',
+    lede: state.plans.length ? counts.todo + ' 项待办 · ' + counts.done + ' 项完成 · 预计 ' + humanDuration(totalMin) : '写下标题，时间可以稍后再定。',
     actions: btn('新建', { action: 'new-plan', variant: 'primary', size: 'sm', iconName: 'plus' })
   });
 
