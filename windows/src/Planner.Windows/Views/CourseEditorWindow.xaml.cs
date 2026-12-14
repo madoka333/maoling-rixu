@@ -2,32 +2,34 @@ using System.Windows;
 using System.Windows.Controls;
 using Planner.Core.Models;
 using Planner.Core.Services;
+using Planner.Windows.Common;
 
 namespace Planner.Windows.Views;
 
 public partial class CourseEditorWindow : Window
 {
-    private readonly Course? _existing;
+    private readonly Func<CourseDraft, SaveResult> _save;
     private readonly int _totalWeeks;
 
-    public CourseDraft? Result { get; private set; }
-
-    public CourseEditorWindow(Course? existing, int totalWeeks)
+    public CourseEditorWindow(Course? existing, int totalWeeks, Func<CourseDraft, SaveResult> save)
     {
         InitializeComponent();
-        _existing = existing;
+        _save = save;
         _totalWeeks = totalWeeks;
         WeeksBox.Text = "1-" + totalWeeks;
         ModeBox.SelectedIndex = 0;
         StartPeriodBox.Text = "1";
         EndPeriodBox.Text = "2";
         WeekdayBox.SelectedIndex = 0;
+        StartBox.Text = "08:00";
+        DurationBox.Text = "95";
         if (existing is null) return;
 
         Heading.Text = "编辑课程";
         TitleBox.Text = existing.Title;
         LocationBox.Text = existing.Location;
-        WeekdayBox.SelectedIndex = Math.Clamp((existing.Weekday ?? 1) - 1, 0, 6);
+        NoteBox.Text = existing.Note;
+        WeekdayBox.SelectedIndex = existing.Weekday is { } day ? day - 1 : 7;
         WeeksBox.Text = existing.Weeks.Count == 0 ? "1-" + totalWeeks : string.Join(",", existing.Weeks);
         ModeBox.SelectedIndex = existing.TimeMode switch { "fixed" => 1, "unscheduled" => 2, _ => 0 };
         StartPeriodBox.Text = existing.StartPeriod?.ToString() ?? "1";
@@ -60,7 +62,7 @@ public partial class CourseEditorWindow : Window
 
         IReadOnlyList<int> weeks;
         try { weeks = CourseService.ParseWeeks(WeeksBox.Text, _totalWeeks); }
-        catch (ArgumentException ex) { Fail("教学周无效：" + ex.Message); return; }
+        catch (ArgumentException) { Fail($"请填写 1–{_totalWeeks} 周范围内的教学周，例如 1-8单 或 3,5,7。"); return; }
 
         var mode = SelectedTag(ModeBox);
         int? startPeriod = null, endPeriod = null, duration = null;
@@ -68,7 +70,7 @@ public partial class CourseEditorWindow : Window
         if (mode == "periods")
         {
             if (!int.TryParse(StartPeriodBox.Text.Trim(), out var from) || from is < 1 or > 20) { Fail("开始节次应为 1–20"); return; }
-            if (!int.TryParse(EndPeriodBox.Text.Trim(), out var to) || to < from) { Fail("结束节次应不小于开始节次"); return; }
+            if (!int.TryParse(EndPeriodBox.Text.Trim(), out var to) || to < from || to > 20) { Fail("结束节次应在开始节次到第 20 节之间"); return; }
             startPeriod = from; endPeriod = to;
         }
         else if (mode == "fixed")
@@ -79,8 +81,17 @@ public partial class CourseEditorWindow : Window
             duration = minutes;
         }
 
-        Result = new CourseDraft(title, LocationBox.Text.Trim(), string.Empty, mode, weekday, weeks, start, duration, startPeriod, endPeriod);
+        var draft = new CourseDraft(title, LocationBox.Text.Trim(), NoteBox.Text, mode,
+            weekday == 0 ? null : weekday, weeks, start, duration, startPeriod, endPeriod);
+        var result = _save(draft);
+        if (!result.Ok) { Fail(SaveFeedback.Describe(result)); return; }
         DialogResult = true;
+    }
+
+    private void TitleChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ErrorText?.Text == "课程名不能为空" && !string.IsNullOrWhiteSpace(TitleBox.Text))
+            ErrorText.Visibility = Visibility.Collapsed;
     }
 
     private void Fail(string message)

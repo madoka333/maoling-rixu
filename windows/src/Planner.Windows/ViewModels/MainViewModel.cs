@@ -227,24 +227,23 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void CreatePlan()
     {
-        var editor = new Views.PlanEditorWindow(null) { Owner = Application.Current.MainWindow };
-        if (editor.ShowDialog() != true || editor.Result is null) return;
-        var result = _plans.Create(editor.Result);
-        if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已记下计划");
-        Refresh();
+        ShowPlanEditor(null);
     }
 
     private void EditPlan(PlanRow? row)
     {
         if (row is null) return;
-        var plan = _session.State.Plans.FirstOrDefault(p => p.Id == row.Id);
-        if (plan is null) return;
-        var editor = new Views.PlanEditorWindow(plan) { Owner = Application.Current.MainWindow };
-        if (editor.ShowDialog() != true || editor.Result is null) return;
-        var result = _plans.Update(row.Id, editor.Result);
-        if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已更新计划");
+        var existing = _session.State.Plans.FirstOrDefault(item => item.Id == row.Id);
+        if (existing is not null) ShowPlanEditor(existing);
+    }
+
+    private void ShowPlanEditor(Plan? existing)
+    {
+        var editor = new Views.PlanEditorWindow(existing, (draft) =>
+            existing is null ? _plans.Create(draft) : _plans.Update(existing.Id, draft))
+        { Owner = Application.Current.MainWindow };
+        if (editor.ShowDialog() != true) return;
+        SetUndo(existing is null ? "已记下计划" : "已更新计划");
         Refresh();
     }
 
@@ -284,24 +283,23 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void CreateMemo()
     {
-        var editor = new Views.MemoEditorWindow(null) { Owner = Application.Current.MainWindow };
-        if (editor.ShowDialog() != true) return;
-        var result = _memos.Create(editor.Body, editor.Pinned);
-        if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已记下备忘");
-        Refresh();
+        ShowMemoEditor(null);
     }
 
     private void EditMemo(MemoRow? row)
     {
         if (row is null) return;
-        var memo = _session.State.Memos.FirstOrDefault(m => m.Id == row.Id);
-        if (memo is null) return;
-        var editor = new Views.MemoEditorWindow(memo) { Owner = Application.Current.MainWindow };
+        var existing = _session.State.Memos.FirstOrDefault(item => item.Id == row.Id);
+        if (existing is not null) ShowMemoEditor(existing);
+    }
+
+    private void ShowMemoEditor(Memo? existing)
+    {
+        var editor = new Views.MemoEditorWindow(existing, (body, pinned) =>
+            existing is null ? _memos.Create(body, pinned) : _memos.Update(existing.Id, body, pinned))
+        { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true) return;
-        var result = _memos.Update(row.Id, editor.Body, editor.Pinned);
-        if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已更新备忘");
+        SetUndo(existing is null ? "已记下备忘" : "已更新备忘");
         Refresh();
     }
 
@@ -626,25 +624,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void CreateCourse()
     {
-        if (_session.State.Term is null) { MessageBox.Show("请先在设置里填学期开始日期与总周数。", "猫铃日序"); return; }
-        var editor = new Views.CourseEditorWindow(null, _session.State.Term.TotalWeeks) { Owner = Application.Current.MainWindow };
-        if (editor.ShowDialog() != true || editor.Result is null) return;
-        var result = _courses.Create(editor.Result);
-        if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已添加课程");
-        Refresh();
+        if (_session.State.Term is null)
+        {
+            Navigate("settings");
+            MessageBox.Show("请先在课表设置中保存学期的第一个周一和总周数。", "猫铃日序");
+            return;
+        }
+        ShowCourseEditor(null);
     }
 
     private void EditCourse(CourseRow? row)
     {
         if (row is null) return;
-        var course = _session.State.Courses.FirstOrDefault(c => c.Id == row.Id);
-        if (course is null) return;
-        var editor = new Views.CourseEditorWindow(course, _session.State.Term?.TotalWeeks ?? 20) { Owner = Application.Current.MainWindow };
-        if (editor.ShowDialog() != true || editor.Result is null) return;
-        var result = _courses.Update(row.Id, editor.Result);
-        if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已更新课程");
+        var existing = _session.State.Courses.FirstOrDefault(item => item.Id == row.Id);
+        if (existing is not null) ShowCourseEditor(existing);
+    }
+
+    private void ShowCourseEditor(Course? existing)
+    {
+        var editor = new Views.CourseEditorWindow(existing, _session.State.Term?.TotalWeeks ?? 20, (draft) =>
+            existing is null ? _courses.Create(draft) : _courses.Update(existing.Id, draft))
+        { Owner = Application.Current.MainWindow };
+        if (editor.ShowDialog() != true) return;
+        SetUndo(existing is null ? "已添加课程" : "已更新课程");
         Refresh();
     }
 
@@ -742,21 +744,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void ShowError(SaveResult result)
     {
-        var message = result.Status switch
-        {
-            SaveStatus.Conflict => "数据已被其他窗口修改，请刷新后重试",
-            SaveStatus.InvalidCandidate => result.Detail switch
-            {
-                "term.startDate" => "请用年-月-日填写学期开始日期，例如 2026-09-07。",
-                "term.startNotMonday" => "学期的第一天应当是周一。",
-                "term.totalWeeks" => $"总周数应为 1–{StateValidator.MaxWeeks} 的整数。",
-                "plan.notDueToday" => "今天没有这项重复计划，请核对日期。",
-                _ => "请检查填写的内容。" + result.Detail
-            },
-            SaveStatus.BlockedByUnreadableState => "本地数据不可读，已停止写入",
-            SaveStatus.PersistFailed => "写入失败，原数据未改动",
-            _ => result.Detail ?? "未知错误"
-        };
+        var message = SaveFeedback.Describe(result);
         MessageBox.Show(message, "猫铃日序", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 }

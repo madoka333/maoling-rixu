@@ -43,7 +43,6 @@ public sealed partial class MainViewModel
         }
 
         CourseRows.Clear();
-        var term = _session.State.Term;
         foreach (var course in _courses.All())
         {
             var day = course.Weekday is null ? "未定" : "周" + "一二三四五六日"[(course.Weekday.Value - 1) % 7];
@@ -53,9 +52,7 @@ public sealed partial class MainViewModel
             else if (course.TimeMode == "fixed" && course.Start is not null)
                 when = course.Start + " · " + course.DurationMin + " 分钟";
             else when = "待排";
-            var weeks = course.Weeks.Count == 0 ? "全学期"
-                : course.Weeks.Count > 6 ? "第 " + course.Weeks[0] + "–" + course.Weeks[^1] + " 周"
-                : "第 " + string.Join(",", course.Weeks) + " 周";
+            var weeks = CourseService.WeekLabel(course.Weeks);
             var meta = string.Join(" · ", new[] { when, weeks, course.Location.Length > 0 ? course.Location : null }.Where(x => x is not null));
             CourseRows.Add(new CourseRow(course.Id, day, course.Title, meta));
         }

@@ -84,6 +84,17 @@ public sealed class PlanService
             return "plan.duration.range";
         if (!new[] { "high", "medium", "low" }.Contains(draft.Priority)) return "plan.priority.invalid";
         if (!new[] { "none", "daily", "weekly" }.Contains(draft.Repeat)) return "plan.repeat.invalid";
+        if (draft.Repeat != "none" && draft.RepeatEndDate is not null && hasDate)
+        {
+            if (!StateValidator.TryParseDate(draft.RepeatEndDate, out var end)) return "plan.repeatEnd.invalid";
+            if (StateValidator.TryParseDate(draft.Date, out var first))
+            {
+                if (end < first) return "plan.repeatEnd.beforeStart";
+                if (draft.Repeat == "weekly" && draft.RepeatDays is { Count: > 0 }
+                    && PlanSchedule.NextOccurrence(draft.ToPlan("preview", 0), first) is null)
+                    return "plan.repeat.noOccurrence";
+            }
+        }
         return null;
     }
 }

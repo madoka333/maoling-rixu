@@ -4,26 +4,26 @@
         Title="计划" Width="520" Height="620" MinWidth="460" MinHeight="520"
         FocusManager.FocusedElement="{Binding ElementName=TitleBox}"
         WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/maolingrixu.ico"
-        Background="#FCFDF8" ResizeMode="CanResize">
+        Style="{StaticResource Editor}" ResizeMode="CanResize">
     <DockPanel Margin="20">
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="新建计划" FontSize="20" FontWeight="Bold" Foreground="#153635"/>
         <Border DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="取消" Width="88" Padding="0,6" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True"/>
-                <Button Content="保存" Width="88" Padding="0,6" Click="Save_Click" IsDefault="True"
-                        Background="#006B68" Foreground="White" BorderThickness="0"/>
+                <Button Content="取消" Style="{StaticResource Flat}" Width="88" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True"/>
+                <Button Content="保存" Style="{StaticResource Primary}" Width="88" Click="Save_Click" IsDefault="True"/>
             </StackPanel>
         </Border>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <TextBlock x:Name="ErrorText" Foreground="#B04031" TextWrapping="Wrap" Visibility="Collapsed"/>
-            <CheckBox x:Name="UnscheduledBox" Content="无规划（先记下来，不排时间）" Margin="0,8,0,0" Checked="Unscheduled_Changed" Unchecked="Unscheduled_Changed"/>
         </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <TextBlock Text="标题" Foreground="#3B5554" Margin="0,10,0,4"/>
-                <TextBox x:Name="TitleBox" Padding="6,4" MaxLength="80"/>
+                <TextBox x:Name="TitleBox" TextChanged="TitleChanged" AutomationProperties.Name="计划标题" Padding="6,4" MaxLength="80"/>
                 <TextBlock Text="备注" Foreground="#3B5554" Margin="0,10,0,4"/>
-                <TextBox x:Name="NoteBox" Padding="6,4" Height="64" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="1000"/>
+                <TextBox x:Name="NoteBox" AutomationProperties.Name="备注" Padding="6,4" Height="56" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+                <CheckBox x:Name="UnscheduledBox" Content="暂不排时间" Margin="0,14,0,0"
+                          Checked="Unscheduled_Changed" Unchecked="Unscheduled_Changed"/>
                 <Grid x:Name="SchedulePanel" Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -34,34 +34,52 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="日期" Foreground="#3B5554" Margin="0,10,0,4"/>
-                        <DatePicker x:Name="DateBox"/>
+                        <DatePicker x:Name="DateBox" AutomationProperties.Name="开始日期"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="开始" Foreground="#3B5554" Margin="0,10,0,4"/>
-                        <TextBox x:Name="StartBox" Padding="6,4" MaxLength="5"/>
+                        <TextBlock Text="开始（HH:mm）" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBox x:Name="StartBox" AutomationProperties.Name="开始时间" Padding="6,4" MaxLength="5"/>
                     </StackPanel>
                     <StackPanel Grid.Column="4">
                         <TextBlock Text="时长（分钟）" Foreground="#3B5554" Margin="0,10,0,4"/>
-                        <TextBox x:Name="DurationBox" Padding="6,4" MaxLength="3"/>
+                        <TextBox x:Name="DurationBox" AutomationProperties.Name="时长（分钟）" Padding="6,4" MaxLength="3"/>
                     </StackPanel>
                 </Grid>
-                <TextBlock Text="优先级" Foreground="#3B5554" Margin="0,12,0,4"/>
-                <ComboBox x:Name="PriorityBox" Padding="6,4">
-                    <ComboBoxItem Content="高" Tag="high"/>
-                    <ComboBoxItem Content="中" Tag="medium"/>
-                    <ComboBoxItem Content="低" Tag="low"/>
-                </ComboBox>
-                <TextBlock Text="重复" Foreground="#3B5554" Margin="0,12,0,4"/>
-                <ComboBox x:Name="RepeatBox" Padding="6,4" SelectionChanged="Repeat_Changed">
-                    <ComboBoxItem Content="不重复" Tag="none"/>
-                    <ComboBoxItem Content="每天" Tag="daily"/>
-                    <ComboBoxItem Content="每周" Tag="weekly"/>
-                </ComboBox>
-                <StackPanel x:Name="WeeklyPanel" Visibility="Collapsed" Margin="0,8,0,0">
-                    <TextBlock Text="星期（周日=0 … 周六=6）" Foreground="#3B5554" Margin="0,0,0,4"/>
-                    <TextBox x:Name="RepeatDaysBox" Padding="6,4" ToolTip="用逗号分隔，例如 1,3,5"/>
-                    <TextBlock Text="结束日期（可选）" Foreground="#3B5554" Margin="0,8,0,4"/>
-                    <DatePicker x:Name="RepeatEndBox"/>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="优先级" Foreground="#3B5554" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="PriorityBox" Padding="6,4" AutomationProperties.Name="优先级">
+                            <ComboBoxItem Content="高" Tag="high"/>
+                            <ComboBoxItem Content="中" Tag="medium"/>
+                            <ComboBoxItem Content="低" Tag="low"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" x:Name="RepeatPanel">
+                        <TextBlock Text="重复" Foreground="#3B5554" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="RepeatBox" Padding="6,4" SelectionChanged="Repeat_Changed" AutomationProperties.Name="重复方式">
+                            <ComboBoxItem Content="不重复" Tag="none"/>
+                            <ComboBoxItem Content="每天" Tag="daily"/>
+                            <ComboBoxItem Content="每周" Tag="weekly"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+                <UniformGrid x:Name="WeeklyPanel" Columns="7" Visibility="Collapsed" Margin="0,12,0,2">
+                    <CheckBox Content="周一" Tag="1" Padding="2,0" VerticalContentAlignment="Center"/>
+                    <CheckBox Content="周二" Tag="2" Padding="2,0" VerticalContentAlignment="Center"/>
+                    <CheckBox Content="周三" Tag="3" Padding="2,0" VerticalContentAlignment="Center"/>
+                    <CheckBox Content="周四" Tag="4" Padding="2,0" VerticalContentAlignment="Center"/>
+                    <CheckBox Content="周五" Tag="5" Padding="2,0" VerticalContentAlignment="Center"/>
+                    <CheckBox Content="周六" Tag="6" Padding="2,0" VerticalContentAlignment="Center"/>
+                    <CheckBox Content="周日" Tag="0" Padding="2,0" VerticalContentAlignment="Center"/>
+                </UniformGrid>
+                <StackPanel x:Name="EndPanel" Visibility="Collapsed" Margin="0,10,0,4">
+                    <TextBlock Text="重复到（含当天，可留空）" Foreground="#3B5554" Margin="0,0,0,4"/>
+                    <DatePicker x:Name="RepeatEndBox" AutomationProperties.Name="重复结束日期"/>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

@@ -1,18 +1,23 @@
 using System.Windows;
 using Planner.Core.Models;
+using System.Windows.Input;
+using System.Windows.Controls;
+using Planner.Windows.Common;
 
 namespace Planner.Windows.Views;
 
 public partial class MemoEditorWindow : Window
 {
-    public string Body { get; private set; } = string.Empty;
-    public bool Pinned { get; private set; }
+    private readonly Func<string, bool, SaveResult> _save;
 
-    public MemoEditorWindow(Memo? existing)
+    public MemoEditorWindow(Memo? existing, Func<string, bool, SaveResult> save)
     {
         InitializeComponent();
+        _save = save;
         if (existing is null) return;
+        Heading.Text = "编辑备忘";
         BodyBox.Text = existing.Body;
+        BodyBox.CaretIndex = BodyBox.Text.Length;
         PinnedBox.IsChecked = existing.Pinned;
     }
 
@@ -23,9 +28,22 @@ public partial class MemoEditorWindow : Window
         var body = BodyBox.Text.Trim();
         if (body.Length == 0) { Fail("备忘不能为空"); return; }
         if (body.Length > StateValidator.MaxMemoLength) { Fail("备忘不能超过 " + StateValidator.MaxMemoLength + " 字"); return; }
-        Body = body;
-        Pinned = PinnedBox.IsChecked == true;
+        var result = _save(body, PinnedBox.IsChecked == true);
+        if (!result.Ok) { Fail(SaveFeedback.Describe(result)); return; }
         DialogResult = true;
+    }
+
+    private void HandleSaveShortcut(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Control) return;
+        e.Handled = true;
+        Save_Click(sender, e);
+    }
+
+    private void BodyChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ErrorText?.Text == "备忘不能为空" && !string.IsNullOrWhiteSpace(BodyBox.Text))
+            ErrorText.Visibility = Visibility.Collapsed;
     }
 
     private void Fail(string message)
