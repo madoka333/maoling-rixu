@@ -18,6 +18,26 @@ public sealed class JsonStateRepositoryTests : IDisposable
         _main = Path.Combine(_root, "state.json");
     }
 
+    [Fact]
+    public void UndoCannotOverwriteAnotherWindowAndRefreshReadsItsChanges()
+    {
+        var first = new StateSession(new JsonStateRepository(_main));
+        first.Open();
+        Assert.True(new MemoService(first).Create("first").Ok);
+        var version = first.Version;
+        var second = new StateSession(new JsonStateRepository(_main));
+        Assert.True(second.Open().IsValid);
+        Assert.True(new MemoService(second).Create("second").Ok);
+        Assert.Equal(SaveStatus.Conflict, first.UndoLast(version).Status);
+        Assert.Single(first.State.Memos);
+        Assert.True(first.Reload().IsValid);
+        Assert.Equal(second.Version, first.Version);
+        Assert.Equal(new[] { "second", "first" }, first.State.Memos.Select(m => m.Body));
+        Assert.False(first.HasPrevious);
+        Assert.Equal(SaveStatus.Conflict, first.UndoLast(first.Version).Status);
+        Assert.Equal(2, new JsonStateRepository(_main).Load().State!.Memos.Count);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
