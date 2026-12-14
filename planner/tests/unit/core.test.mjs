@@ -9,6 +9,7 @@ import { createRixu, emptyState, createStorage, STORAGE_KEY, parseBackup, buildC
   DEFAULT_COURSE_SCHEDULE, validateCourseSchedule, seasonForDate, resolveCourseTimes, SCHEMA_VERSION,
   selectAiContextPlans, isPlanInAiScope, canAiReschedulePlan, AI_POLICY_VERSION,
   isTimetableEnabled, getActiveTimetable, findManualPlanConflicts } from '../../web/src/index.js';
+import { renderDestination, requestTarget, testTargetText } from '../../web/src/ui/ai-destination.js';
 import { createNativeTransport } from '../../web/src/ai/bridge.js';
 import { readImageHeaderDimensions } from '../../web/src/ui/course-image.js';
 import { planConflictMessage } from '../../web/src/screens/plans.js';
@@ -912,6 +913,68 @@ test('原生桥路由、取消、迟到回调，保留 back', async () => {
   native.dispose(); assert.equal(host.RixuBridge.resolve, undefined);
 });
 
+test('发送预览不含凭证、未选入备忘或课程私密字段，勾选只影响这次构造', () => {
+  let clock = NOW - 8 * 86400000;
+  const a = enableTimetable(setup({ clock: () => clock }));
+  a.settings.update({ ...config, apiKey: 'local-test-value' });
+  a.memos.create({ body: '旧备忘', pinned: false });
+  a.memos.create({ body: '置顶备忘', pinned: true });
+  clock = NOW;
+  a.memos.create({ body: '最近更新' });
+  a.plans.create(fields);
+  a.courses.setTerm({ startDate: '2026-09-07', totalWeeks: 20 });
+  a.courses.add([{ title: '课程', weekday: 2, timeMode: 'fixed', start: '12:00', durationMin: 60, weeks: [7],
+    location: '教室地址', note: '课程备注' }]);
+  const normal = a.ai.previewContext();
+  assert.deepEqual(normal.context.memos, []);
+  assert.equal(normal.stats.memoCount, 0);
+  assert.equal(normal.stats.omittedMemos, 0);
+  assert.equal(normal.context.courses[0].title, '课程');
+  assert.doesNotMatch(JSON.stringify(normal), /教室地址|课程备注|旧备忘|置顶备忘|最近更新|local-test-value/);
+  const extra = a.ai.previewContext({ includeMemos: true });
+  assert.deepEqual(extra.context.memos.map(m => m.body), ['置顶备忘', '最近更新']);
+  assert.doesNotMatch(extra.review, /旧备忘|教室地址|课程备注|local-test-value/);
+  assert.notEqual(extra.review, normal.review);
+  assert.equal(normal.review, a.ai.previewContext().review);
+  assert.equal(a.ai.previewContext({ includeMemos: 'true' }).stats.memoCount, 0);
+});
+
+test('确认前地址、模型、备忘范围、内容或本地日期变化均不发请求', async () => {
+  let clock = NOW, sent = 0;
+  const a = setup({ clock: () => clock, post: () => { sent++; throw new Error('unexpected'); } });
+  a.settings.update(config);
+  const p = a.plans.create(fields);
+  a.memos.create({ body: '注意隐私' });
+  const { review } = a.ai.previewContext();
+  clock += 65000;
+  assert.equal(review, a.ai.previewContext().review);
+  await assert.rejects(a.ai.generate({ review, includeMemos: true }), { code: 'REVIEW_CHANGED' });
+  a.settings.update({ model: 'different' });
+  await assert.rejects(a.ai.generate({ review }), { code: 'REVIEW_CHANGED' });
+  a.settings.update({ ...config, apiBaseUrl: 'https://example.com/other' });
+  await assert.rejects(a.ai.generate({ review }), { code: 'REVIEW_CHANGED' });
+  a.settings.update(config);
+  a.plans.update(p, { note: '内容有变' });
+  await assert.rejects(a.ai.generate({ review }), { code: 'REVIEW_CHANGED' });
+  const next = a.ai.previewContext();
+  clock += 86400000;
+  await assert.rejects(a.ai.generate({ review: next.review }), { code: 'REVIEW_CHANGED' });
+  assert.equal(a.ai.busy, false);
+  assert.equal(sent, 0);
+});
+
+test('目标地址显示实际路径，转义模型名且不回显无效地址里的敏感片段', () => {
+  const safe = { apiBaseUrl: 'https://example.invalid:9443/team/v1/', model: '<demo>', apiKey: 'do-not-display' };
+  assert.equal(requestTarget(safe).url, 'https://example.invalid:9443/team/v1/chat/completions');
+  assert.match(renderDestination(safe), /&lt;demo&gt;/);
+  assert.doesNotMatch(renderDestination(safe), /do-not-display|<demo>/);
+  for (const url of ['https://hidden@example.com', 'https://example.com/?hidden', 'https://example.com/#hidden', 'http://hidden']) {
+    const input = { ...safe, apiBaseUrl: url };
+    assert.equal(requestTarget(input), null);
+    assert.doesNotMatch(testTargetText(input) + renderDestination(input), /hidden|do-not-display/);
+  }
+});
+
 test('生成全链路；请求期间编辑拒绝落库', async () => {
   let resolve;
   const a = setup({ post: () => new Promise(r => { resolve = r; }) });
@@ -960,7 +1023,7 @@ test('上下文备忘预算公开遗漏数，不丢任何待办；完成时间�
   a.plans.create(fields);
   const minimum = buildContext(a.store.getState(), new Date(NOW)).stats.chars;
   a.memos.create({ body: '字'.repeat(500), pinned: true });
-  const context = buildContext(a.store.getState(), new Date(NOW), minimum + 10);
+  const context = buildContext(a.store.getState(), new Date(NOW), minimum + 10, { includeMemos: true });
   assert.equal(context.stats.planCount, 2);
   assert.equal(context.stats.omittedMemos, 1);
   assert.equal(context.stats.memoCount, 0);

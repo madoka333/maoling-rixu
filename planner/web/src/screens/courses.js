@@ -1,3 +1,4 @@
+import { renderDestination } from '../ui/ai-destination.js';
 import { localDate, addDays, startMs, endMs, DEFAULT_COURSE_SCHEDULE } from '../index.js';
 import { coursesForDate, weekNumberForDate, weeksLabel, dayLabel, courseDraftIssue } from '../domain/courses.js';
 import { periodsLabel } from '../domain/course-schedule.js';
@@ -164,7 +165,8 @@ export function renderCoursesSheet(ctx) {
       '<button type="button" class="icon-btn" data-action="move-course-image" data-id="' + i + '" data-dir="1" aria-label="下移图片">↓</button>' +
       '<button type="button" class="icon-btn" data-action="remove-course-image" data-id="' + i + '" aria-label="移除图片">' + icon('trash', 15) + '</button></div></div>'
     ).join('') + '</div>' : '';
-    body = '<p class="confirm-copy">图片会发送到设置里的 AI 服务（' + esc(state.settings.apiBaseUrl || '未配置') + ' / ' + esc(state.settings.model || '未配置') + '）。不会发送计划、备忘或已保存课表；识别只生成待确认草稿。最多 6 张。</p>' +
+    body = renderDestination(state.settings) +
+      '<p class="confirm-copy">点击识别后，将发送所选图片及其用途、学期首个周一、总周数和是否已配置作息。不会附带已有课表、计划或备忘。最多 6 张，请先遮挡个人信息，核对草稿后再导入。</p>' +
       (term ? '' : '<div class="form-error show">先保存学期，才能识别。</div>') +
       '<label class="course-file-label"><span class="btn btn-ghost">' + icon('upload', 16) + '<span>选择课表图片</span></span>' +
       '<input id="course-image" type="file" multiple accept="image/jpeg,image/png,image/webp"' + (term && !dirty ? '' : ' disabled') + '></label>' +

@@ -1,3 +1,4 @@
+import { testTargetText } from './ui/ai-destination.js';
 import { saveBackup } from './ui/save-backup.js';
 import { enterRoute, parentRoute } from './ui/navigation.js';
 import { renderObjectives, renderObjectiveSheet, goalTabs, amount } from './screens/objectives.js';
@@ -77,6 +78,8 @@ const ui = {
   timetableError: null,
   settingsTesting: false,
   ai: {
+    includeMemos: false,
+    review: null,
     busy: false,
     seq: 0,
     cancelling: false,
@@ -1131,6 +1134,11 @@ function invalidateAiRequest() {
 async function generateAi() {
   if (ui.ai.busy) return;
   if (!state.settings.apiBaseUrl || !state.settings.model) { toast('先配置 AI 服务'); navigate('settings'); return; }
+  const review = ui.ai.review;
+  if (!review) { render(); toast('请核对本次发送范围'); return; }
+  const includeMemos = ui.ai.includeMemos;
+  ui.ai.includeMemos = false;
+  ui.ai.review = null;
   const seq = (ui.ai.seq || 0) + 1;
   ui.ai.seq = seq;
   ui.ai.busy = true;
@@ -1144,11 +1152,11 @@ async function generateAi() {
   const controller = new AbortController();
   ui.ai.controller = controller;
   try {
-    const result = await app.ai.generate({ signal: controller.signal });
+    const result = await app.ai.generate({ signal: controller.signal, includeMemos, review });
     if (ui.ai.seq !== seq) return;
     ui.ai.decisionId = result.decisionId;
     ui.ai.rejected = result.rejected || [];
-    toast('裁决已生成');
+    toast('建议已生成');
   } catch (e) {
     if (ui.ai.seq !== seq) return;
     if (e && e.code === 'CANCELLED') toast('已取消生成');
@@ -1408,15 +1416,15 @@ async function copyExport() {
 
 function openApplyPreview() {
   const current = state.decisions.find(d => d.id === ui.ai.decisionId) || state.decisions[0];
-  if (!current) return toast('没有可应用的裁决');
+  if (!current) return toast('没有可应用的建议');
   applyPreview(current.id);
 }
 
 async function copyDecision(id) {
   const decision = state.decisions.find(d => d.id === id) || state.decisions[0];
-  if (!decision) return toast('裁决已不存在');
+  if (!decision) return toast('建议已不存在');
   const ok = await copyText(decisionToText(decision, state));
-  toast(ok ? '裁决已复制' : '复制失败，请手动选择文本');
+  toast(ok ? '建议已复制' : '复制失败，请手动选择文本');
 }
 
 function saveCourseSchedule() {
@@ -1894,6 +1902,8 @@ function onHashChange() {
   closeSheet();
   ui.lifePanel = pendingLifeCreation?.route === next ? pendingLifeCreation.panel : null;
   pendingLifeCreation = null;
+  ui.ai.includeMemos = false;
+  ui.ai.review = null;
   ui.route = next;
   ui.trail = enterRoute(ui.trail, next);
   invalidateSettingsTest(true);
@@ -2329,6 +2339,8 @@ function onDocumentInput(event) {
       if (field) field.value = '';
     }
     ui.settingsDraft[target.dataset.draft] = target.value;
+    const targetHint = document.querySelector('[data-test-target]');
+    if (targetHint) targetHint.textContent = testTargetText(ui.settingsDraft);
     if (target.dataset.draft === 'apiKey' && target.value) ui.settingsDraft.clearKey = false;
     if (target.dataset.draft === 'apiBaseUrl' || target.dataset.draft === 'model' || target.dataset.draft === 'apiKey') {
       invalidateSettingsTest(true);
@@ -2421,6 +2433,15 @@ function onDocumentChange(event) {
   }
   const target = event.target;
   if (!target) return;
+  if (target.id === 'include-ai-memos' && ui.route === 'ai' && !ui.ai.busy) {
+    const open = ROOT.querySelector('.ai-scope-data')?.open;
+    ui.ai.includeMemos = target.checked;
+    render();
+    const preview = ROOT.querySelector('.ai-scope-data');
+    if (open && preview) preview.open = true;
+    document.getElementById('include-ai-memos')?.focus({ preventScroll: true });
+    return;
+  }
   if (target.id === 'confirm-recover-import' && ui.sheet?.type === 'import') {
     ui.sheet.recoveryConfirmed = target.checked;
     const confirm = OVERLAY.querySelector('[data-action="confirm-import"]');
