@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Planner.Core.Models;
 using Planner.Core.Services;
 using Planner.Infrastructure.Networking;
@@ -32,6 +33,11 @@ public partial class MainWindow : Window
                 AiKeyBox.Clear();
         };
         DataContext = _viewModel;
+        var clock = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
+        clock.Tick += (_, _) => _viewModel.RefreshClock();
+        Activated += (_, _) => { _viewModel.RefreshClock(); clock.Start(); };
+        Deactivated += (_, _) => clock.Stop();
+        Closed += (_, _) => clock.Stop();
     }
 
     /// <summary>读取状态。主文件不可信时停在恢复提示，不进入工作界面、不自动覆盖。</summary>

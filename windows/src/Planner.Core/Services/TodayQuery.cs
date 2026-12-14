@@ -32,7 +32,10 @@ public sealed class TodayQuery
             var occursToday = PlanSchedule.OccursOn(plan, today);
             var doneToday = PlanSchedule.IsDoneOn(plan, today);
 
-            if (occursToday)
+            // 昨晚开始、此刻仍在进行的单次计划要保留到结束，避免午夜后从两份列表同时消失。
+            var carriedOver = plan.Repeat == "none" && PlanSchedule.StartAt(plan) < today.ToDateTime(TimeOnly.MinValue)
+                && PlanSchedule.EndAt(plan) > now;
+            if (occursToday || carriedOver)
             {
                 var occurrence = PlanSchedule.OccurrenceOn(plan, today);
                 var start = PlanSchedule.StartAt(occurrence);
@@ -57,7 +60,7 @@ public sealed class TodayQuery
             .ToList();
 
         var ordered = timeline
-            .OrderBy(i => i.Occurrence.Start, StringComparer.Ordinal)
+            .OrderBy(i => PlanSchedule.StartAt(i.Occurrence))
             .ToList();
 
         var courses = CoursesOn(today, state);
@@ -80,7 +83,8 @@ public sealed class TodayQuery
 
         return state.Courses
             .Where(c => c.Weekday == weekday && (c.Weeks.Count == 0 || c.Weeks.Contains(week)))
-            .OrderBy(c => c.StartPeriod ?? 99)
+            .OrderBy(c => CourseScheduleResolver.Resolve(c, today, state.CourseSchedule)?.Start ?? TimeOnly.MaxValue)
+            .ThenBy(c => c.StartPeriod ?? 99)
             .ThenBy(c => c.Start ?? "99:99", StringComparer.Ordinal)
             .ToList();
     }
