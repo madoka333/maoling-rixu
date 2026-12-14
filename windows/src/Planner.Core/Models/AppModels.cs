@@ -101,7 +101,7 @@ public sealed class DecisionChange
     public string? Start { get; set; }
 }
 
-/// <summary>完整产物状态。集合齐全才能安全地做 Android ↔ Windows 互导。</summary>
+/// <summary>Windows 版的本地状态，与移动端独立演进。</summary>
 public sealed class AppState
 {
     public int SchemaVersion { get; set; } = 2;
