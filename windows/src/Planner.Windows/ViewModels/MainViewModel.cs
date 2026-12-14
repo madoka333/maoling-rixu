@@ -5,6 +5,7 @@ using System.Windows.Input;
 using Planner.Core.Models;
 using Planner.Core.Ports;
 using Planner.Core.Services;
+using Planner.Infrastructure.Persistence;
 using Planner.Windows.Common;
 
 namespace Planner.Windows.ViewModels;
@@ -482,16 +483,20 @@ public sealed partial class MainViewModel : ObservableObject
             Filter = "CSV 文件 (*.csv)|*.csv|所有文件 (*.*)|*.*",
             CheckFileExists = true
         };
-        if (dialog.ShowDialog() != true) return;
-        string text;
-        try { text = File.ReadAllText(dialog.FileName); }
-        catch (Exception ex) { MessageBox.Show("读取失败：" + ex.Message, "猫铃日序"); return; }
-        if (text.Length > 2_000_000) { MessageBox.Show("文件过大（上限 2 MB）。", "猫铃日序"); return; }
-        var result = _courses.ImportCsv(text);
-        if (!result.Ok) { MessageBox.Show("导入失败：" + result.Error, "猫铃日序"); return; }
-        SetUndo("已导入 " + result.Imported.Count + " 门课程");
-        if (result.Warnings.Count > 0)
-            MessageBox.Show("已导入 " + result.Imported.Count + " 门。\n\n提示：\n" + string.Join("\n", result.Warnings.Take(8)), "猫铃日序");
+        if (dialog.ShowDialog(Application.Current.MainWindow) != true) return;
+        CourseCsvPreview preview;
+        try { preview = _courses.PreviewCsv(CourseCsvFile.Read(dialog.FileName)); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        {
+            var message = ex is InvalidDataException ? ex.Message : "无法打开课表，请确认文件可读后再试。";
+            MessageBox.Show(message, "猫铃日序");
+            return;
+        }
+        var review = new Views.CourseCsvPreviewWindow(preview) { Owner = Application.Current.MainWindow };
+        if (review.ShowDialog() != true) return;
+        var result = preview.Apply();
+        if (!result.Ok) { ShowError(result); return; }
+        SetUndo($"已导入 {preview.Rows.Count} 门课程");
         Refresh();
     }
 
