@@ -45,7 +45,10 @@ public sealed class PlanService
     /// <summary>完成/取消完成。重复计划按“本次发生日期”记录，不做永久隐藏。</summary>
     public SaveResult ToggleDone(string planId, DateOnly today)
     {
-        if (_session.State.Plans.All(p => p.Id != planId)) return SaveResult.Invalid("plan.missing");
+        var current = _session.State.Plans.FirstOrDefault(p => p.Id == planId);
+        if (current is null) return SaveResult.Invalid("plan.missing");
+        if (current.Repeat != "none" && !PlanSchedule.OccursOn(current, today))
+            return SaveResult.Invalid("plan.notDueToday");
         var stamp = today.ToString("yyyy-MM-dd");
         return _session.Commit(state =>
         {

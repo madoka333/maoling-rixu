@@ -15,6 +15,7 @@ public sealed class StateSession
     };
 
     private readonly IStateRepository _repository;
+    private AppState? _previous;
 
     public StateSession(IStateRepository repository) => _repository = repository;
 
@@ -29,6 +30,7 @@ public sealed class StateSession
     /// <summary>主文件缺失但存在可用 previous 时必须提示恢复，而不是当作首次使用。</summary>
     public StateLoadResult Open()
     {
+        _previous = null;
         var result = _repository.Load();
         LoadStatus = result.Status;
         LoadDetail = result.Detail;
@@ -42,6 +44,32 @@ public sealed class StateSession
             State = new AppState();
             Version = string.Empty;
         }
+        return result;
+    }
+
+    /// <summary>刷新失败时保留当前可见的记录，后续写入仍由仓库校验磁盘版本。</summary>
+    public StateLoadResult Reload()
+    {
+        var loaded = _repository.Load();
+        if (loaded.IsValid && loaded.Version != Version)
+        {
+            _previous = null;
+            State = loaded.State!;
+            Version = loaded.Version;
+            LoadStatus = loaded.Status;
+            LoadDetail = loaded.Detail;
+        }
+        return loaded;
+    }
+
+    public bool HasPrevious => _previous is not null;
+
+    /// <summary>恢复上次提交前的完整快照，顺序、完成日期和时间戳同时还原。</summary>
+    public SaveResult UndoLast(string expectedVersion)
+    {
+        if (_previous is null || Version != expectedVersion) return SaveResult.Conflict("undo.expired");
+        var result = Save(_previous);
+        if (result.Ok) _previous = null;
         return result;
     }
 
@@ -61,6 +89,7 @@ public sealed class StateSession
         var result = _repository.Save(candidate, Version);
         if (result.Ok)
         {
+            _previous = result.Version == Version ? null : State;
             State = candidate;
             Version = result.Version;
             LoadStatus = StateLoadStatus.Valid;

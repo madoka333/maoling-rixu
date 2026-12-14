@@ -71,7 +71,9 @@ public sealed partial class MainViewModel
         if (result.Ok)
         {
             RefreshImportedContent();
-            SetUndo("已还原导入前的数据");
+            DismissNotice();
+            UndoLabel = "已还原导入前的数据";
+            _noticeVersion = _session.Version;
             return;
         }
         ShowError(result);
