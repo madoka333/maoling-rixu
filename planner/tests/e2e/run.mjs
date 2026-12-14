@@ -450,6 +450,78 @@ await test('courses: CSV file import, today display, manual add', async () => {
   });
 });
 
+await test('courses: CSV defaults to append, replacement is explicit and undo restores exact course IDs', async () => {
+  const seed = buildSeed({ withData: false, timetable: true });
+  seed.term = { startDate: day(-((new Date().getDay() + 6) % 7)), totalWeeks: 16 };
+  seed.courses = [{ id: 'co_previous', title: '原课程', location: '北楼', note: '保留', weekday: 2,
+    timeMode: 'fixed', start: '08:00', durationMin: 50, periods: [], weeks: [1, 2], createdAt: 1, updatedAt: 1 }];
+  const csv = '课程,星期,开始,时长,周次,备注\n写作,周一,10:00,45,1-16单,"记得带笔 <b id=""csv-mark"">"';
+  await withPage(seed, async page => {
+    const load = async body => {
+      await clickAction(page, 'open-courses');
+      await page.setInputFiles('#course-file', { name: '读书会.csv', mimeType: 'text/csv', buffer: Buffer.from(body) });
+      await page.waitForSelector('.course-csv');
+      assert.equal(await page.locator('.course-csv').evaluate(el => document.activeElement === el), true);
+      assert.equal(await page.locator('#csv-mark').count(), 0);
+      assert.equal(await page.evaluate(() => document.querySelector('.sheet-body').scrollWidth <= document.querySelector('.sheet-body').clientWidth), true);
+    };
+    await load(csv);
+    const replace = page.locator('#replace-course-csv');
+    assert.equal(await replace.isChecked(), false);
+    assert.match(await page.locator('.course-csv h3').innerText(), /新增 1 门.*保留原有 1 门/);
+    assert.deepEqual((await state(page)).courses, seed.courses);
+    await clickAction(page, 'confirm-course-import');
+    await waitSheetGone(page);
+    assert.deepEqual((await state(page)).courses.map(c => c.title), ['原课程', '写作']);
+    await page.locator('.toast-undo').click();
+    assert.deepEqual((await state(page)).courses, seed.courses);
+    await load(csv);
+    await replace.click();
+    assert.match(await page.locator('.course-csv .crit').innerText(), /移除/);
+    assert.match(await page.locator('[data-action="confirm-course-import"]').innerText(), /确认替换/);
+    await clickAction(page, 'confirm-course-import');
+    await waitSheetGone(page);
+    assert.deepEqual((await state(page)).courses.map(c => c.title), ['写作']);
+    await page.locator('.toast-undo').click();
+    assert.deepEqual((await state(page)).courses, seed.courses);
+    await load(csv + '\n\n错误课程,周五,08:00,95,1-25,');
+    assert.equal(await replace.count(), 0);
+    assert.match(await page.locator('.csv-problems').innerText(), /第 4 行/);
+    await clickAction(page, 'confirm-course-import');
+    await waitSheetGone(page);
+    assert.deepEqual((await state(page)).courses.map(c => c.title), ['原课程', '写作']);
+    await load(csv);
+    assert.equal(await page.locator('[data-action="confirm-course-import"]').isDisabled(), true);
+    await replace.click();
+    await page.setInputFiles('#course-file', { name: 'new.csv', mimeType: 'text/csv', buffer: Buffer.from(csv.replace('写作', '绘画')) });
+    await page.waitForSelector('.csv-row:has-text("绘画")');
+    assert.equal(await replace.isChecked(), false);
+    await page.locator('.sheet-close').click();
+    assert.deepEqual((await state(page)).courses.map(c => c.title), ['原课程', '写作']);
+  }, { width: 320, height: 660 });
+});
+
+await test('courses: structural errors and a dirty term invalidate the previous file preview', async () => {
+  const seed = buildSeed({ withData: false, timetable: true });
+  seed.term = { startDate: day(-((new Date().getDay() + 6) % 7)), totalWeeks: 16 };
+  const input = text => ({ name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  const csv = '课程,星期,开始,结束,周次\n书法,周二,08:00,09:30,1-16';
+  await withPage(seed, async page => {
+    await clickAction(page, 'open-courses');
+    await page.setInputFiles('#course-file', input(csv));
+    await page.waitForSelector('.course-csv');
+    await page.setInputFiles('#course-file', input(csv + '\n"未闭合,1,08:00,09:00,1-2'));
+    await page.waitForSelector('.sheet .form-error.show:has-text("引号")');
+    assert.equal(await page.locator('.course-csv').count(), 0);
+    await page.setInputFiles('#course-file', input(csv));
+    await page.waitForSelector('.course-csv');
+    await page.fill('#course-term-weeks', '8');
+    assert.equal(await page.locator('.course-csv').count(), 0);
+    assert.equal(await page.locator('#course-file').isDisabled(), true);
+    assert.deepEqual((await state(page)).courses, []);
+  });
+});
+
 await test('courses: slow older CSV cannot overwrite latest selection', async () => {
   const now = new Date();
   const monday = day(-((now.getDay() + 6) % 7));
