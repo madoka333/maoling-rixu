@@ -2188,6 +2188,66 @@ await test('sheet readability: touch clear and memo keyboard focus', async () =>
   } finally { await context.close(); }
 });
 
+await test('clock: a minute change during search blur must not swallow a list click', async () => {
+  const seed = buildSeed();
+  seed.memos = Array.from({ length: 75 }, (_, i) => ({ ...seed.memos[0], id: 'me_minute_' + i,
+    body: '列表记录 ' + i, pinned: false, updatedAt: Date.now() - i }));
+  await withPage(seed, async page => {
+    const input = page.locator('#memo-search');
+    await input.fill('列表记录 74');
+    assert.equal(await page.locator('.memo-card').count(), 1);
+    await input.fill('');
+    assert.equal(await page.locator('.memo-card').count(), 50);
+    await page.clock.setSystemTime(new Date(2026, 9, 28, 12, 35));
+    await page.locator('[data-action="more-rows"]').click();
+    await page.clock.runFor(450);
+    assert.equal(await page.locator('.memo-card').count(), 75);
+    await input.focus();
+    await page.clock.setSystemTime(new Date(2026, 9, 28, 12, 36));
+    await page.locator('.memo-main').last().click();
+    await page.waitForSelector('#memo-form', { timeout: 3000 });
+    assert.equal(await page.locator('#memo-body').inputValue(), '列表记录 74');
+  }, { route: 'memos', clock: new Date(2026, 9, 28, 12, 34, 30) });
+});
+
+await test('clock: a held button survives rollover and keyboard paging moves to new rows', async () => {
+  const seed = buildSeed();
+  seed.plans = Array.from({ length: 75 }, (_, i) => ({ ...seed.plans[0], id: 'pl_minute_' + i,
+    title: '待办 ' + i, date: '2026-10-28', start: '10:00' }));
+  await withPage(seed, async page => {
+    const more = page.locator('[data-action="more-rows"]').first();
+    await more.focus();
+    await page.keyboard.down('Space');
+    await page.clock.runFor(31000);
+    await page.keyboard.up('Space');
+    await page.clock.runFor(500);
+    assert.equal(await page.locator('.plan-row').count(), 75);
+    assert.equal(await page.locator('.plan-main').nth(50).evaluate(el => document.activeElement === el), true);
+    await page.locator('#plan-search').fill('待办');
+    await more.scrollIntoViewIfNeeded();
+    const rect = await more.boundingBox();
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await page.mouse.down();
+    await page.clock.runFor(60500);
+    await page.mouse.up();
+    await page.clock.runFor(500);
+    assert.equal(await page.locator('.plan-row').count(), 75);
+  }, { route: 'plans', clock: new Date(2026, 9, 28, 12, 0, 30) });
+});
+
+await test('clock: an open personal data preview stays readable until the date changes', async () => {
+  const seed = buildSeed({ provider: true, apiBaseUrl: base + '/mock/v1' });
+  await withPage(seed, async page => {
+    await page.locator('.ai-scope-data summary').click();
+    await page.clock.runFor(31000);
+    assert.equal(await page.locator('[data-send-preview]').isVisible(), true);
+    await page.clock.setSystemTime(new Date(2026, 9, 29, 0, 1));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const data = JSON.parse(await page.locator('[data-send-preview]').textContent());
+    assert.equal(data.localDate, '2026-10-29');
+  }, { route: 'ai', clock: new Date(2026, 9, 28, 23, 58, 30) });
+});
+
 await test('clock: aligned minute and visibility catch-up', async () => {
   const start = new Date(2026, 9, 28, 23, 59, 30);
   const seed = buildSeed(); seed.plans = [{ ...seed.plans[0], id: 'pl_clock', title: '跨日计划', date: '2026-10-29', start: '10:00' }];
