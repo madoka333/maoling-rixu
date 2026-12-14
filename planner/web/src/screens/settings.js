@@ -13,6 +13,7 @@ export function renderSettings(ctx) {
   const { state, ui } = ctx;
   const draft = draftOf(ctx);
   const hasKey = Boolean(state.settings.apiKey);
+  const onDevice = !!globalThis.RixuNative?.protectApiKey;
   const timetableOn = state.settings.timetableEnabled === true;
   const timetableError = ui.timetableError
     ? '<div class="form-error show">' + esc(ui.timetableError) + '</div>' : '<div class="form-error"></div>';
@@ -32,9 +33,9 @@ export function renderSettings(ctx) {
     '<label class="field"><span class="field-label">API Key <span class="hint">可留空</span></span>' +
     '<span class="key-row"><input class="input" id="api-key" name="apiKey" type="password" value="' + esc(draft.apiKey || '') + '" data-draft="apiKey" placeholder="' + (hasKey ? '仅原地址可沿用已保存的密钥' : 'sk-…') + '" autocomplete="off" spellcheck="false">' +
     '<button type="button" class="key-reveal" data-action="toggle-key" aria-label="显示或隐藏 Key">' + icon('eye', 17) + '</button></span></label>' +
-    (hasKey ? '<div class="key-saved"><span>' + icon('shield', 12) + (draft.clearKey ? ' 保存后清除 Key' : ' Key 已保存在本机') + '</span><button type="button" class="clear-key" data-action="clear-key">清除 Key</button></div>' : '') +
+    (hasKey ? '<div class="key-saved"><span>' + icon('shield', 12) + (draft.clearKey ? ' 保存后清除 Key' : onDevice ? ' 密钥已在本机加密' : ' 密钥保存在当前浏览器') + '</span><button type="button" class="clear-key" data-action="clear-key">清除 Key</button></div>' : '') +
     '<label class="field"><span class="field-label">模型 <span class="hint">必填</span></span><input class="input" name="model" type="text" value="' + esc(draft.model) + '" data-draft="model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false"></label>' +
-    '<p class="settings-note">更改地址会解除原密钥绑定，请重新输入。自托管服务也须使用 HTTPS。测试连接只会发送一句测试文本，可能产生少量费用。</p>' +
+    '<p class="settings-note">' + (onDevice ? '密钥用 Android Keystore 加密。' : '浏览器以明文保存密钥，仅建议使用测试数据。') + '更改地址会解除原密钥绑定，请重新输入。自托管服务也须使用 HTTPS。测试连接只会发送一句测试文本，可能产生少量费用。</p>' +
     '</form>' +
     '<div class="test-result ' + (test?.tone || '') + (test ? ' show' : '') + '" data-test-result>' + (test ? esc(test.text) : '') + '</div>' +
     '<div class="settings-actions">' + btn('测试连接', { action: 'test-ai', variant: 'ghost', iconName: 'wifi' }) + btn('保存设置', { action: 'save-settings', variant: 'primary', iconName: 'check' }) + '</div>' +
