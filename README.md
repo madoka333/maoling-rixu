@@ -1,0 +1,79 @@
+<div align="center">
+  <img src="docs/art/kitten.png" width="92" height="92" alt="抱着记事本的铃铛猫">
+  <h1>猫铃日序</h1>
+  <p>把一天的安排和随手记下的事放在一起。</p>
+  <p>Android · Windows x64 · 浏览器预览</p>
+  <p><a href="#开始使用">开始使用</a> · <a href="#从源码构建">构建与测试</a> · <a href="PRIVACY.md">隐私</a> · <a href="README.en.md">English</a></p>
+</div>
+
+## 开始使用
+
+1. 在「计划」写下第一件事。确定时间的安排会出现在今日时间线，还没定时间的想法可以先留下来。
+2. 在「备忘」写下要带的东西、灵感或会议要点。置顶后更容易找到。
+3. 有固定课程时，在设置里开启课表，填入学期的第一个周一和周数。
+4. 需要安排建议时，再配置支持 Chat Completions 的 HTTPS 服务。先核对要发送的内容、返回的时间和冲突，再决定要不要应用。
+
+日常记录不需要注册或 API Key。没有自建同步服务，两端分别保存数据。目前两种数据格式不可直接互导。
+
+| 功能 | Android 和浏览器 | Windows |
+| --- | --- | --- |
+| 日程、重复计划、备忘、课表 | 支持 | 支持 |
+| 可选的 AI 安排建议 | 支持 | 支持 |
+| 目标投入、心愿积分、日常清单、账本、重要日 | 支持 | 暂无 |
+| 桌面小组件与系统提醒 | 仅 Android | 暂无 |
+
+## 从源码构建
+
+### 浏览器预览
+
+使用 Node.js 20 或更新版本。在仓库根目录运行以下命令。
+
+```sh
+cd planner
+npm ci
+npm run dev
+```
+
+访问终端输出的本机地址。固定使用同一来源和端口才能读到之前的浏览器数据。请使用虚构数据测试。
+
+### Android
+
+安装 JDK 17、Android SDK Platform 34 与 Build Tools 34。设置 JAVA_HOME 和 ANDROID_HOME。应用要求 Android 8.0 或更高版本，并使用支持现代 JavaScript 的 Android System WebView。
+
+```sh
+cd planner
+npm ci
+npm run apk
+```
+
+输出在 `planner/android/app/build/outputs/apk/release/`。仓库构建的是未签名 APK，需自行签名才能安装。首次构建会下载 Gradle 和 Android 构建依赖。应用 ID 为 `io.github.madoka333.maolingrixu`。换包名或签名不会自动迁移旧安装的数据。
+
+若只需本机调试，在 `planner` 执行 `npm run build`，然后进入 `android` 运行 `./gradlew assembleDebug` 或 `.\gradlew.bat assembleDebug`。请避免用不同签名的包覆盖有数据的安装。
+
+### Windows
+
+在 Windows 上使用 .NET 8 SDK 和 PowerShell 7，从仓库根目录运行。
+
+```powershell
+dotnet run --project windows/src/Planner.Windows/Planner.Windows.csproj
+./windows/Package.ps1
+```
+
+打包脚本生成自带运行时的 Windows x64 ZIP。完整解压后打开 `MaolingRixu.exe`。重新打包可以传入新的 `-OutputDirectory`。依赖从 NuGet 获取，脚本将实际运行时版本、许可和第三方声明一起放进压缩包。
+
+## 开发与测试
+
+| 从仓库根目录运行 | 范围 |
+| --- | --- |
+| `npm --prefix planner test` | 领域逻辑、本地存储、解析与恢复 |
+| `npm --prefix planner run e2e:all` | 浏览器实际交互、横向溢出、暗色和键盘操作 |
+| `dotnet test windows/Planner.sln -c Release` | Windows 核心服务、持久化和模拟网络 |
+| [原生小组件测试](planner/tests/native/README.md) | 在 JDK 上验证 Android 小组件状态与文案 |
+
+浏览器测试使用 playwright-core。用环境变量 `CHROME_PATH` 指向本机 Chrome 或 Chromium 可执行文件。首次运行前在 `planner` 下执行 `npm ci`。自动化用例只使用模拟数据与服务。设备权限、通知投递、小组件和个别厂商定制行为还需在目标设备上核对。
+
+## 许可与参与
+
+自有代码和文档按 [MIT](LICENSE) 许可。名称及图标见 [品牌说明](BRAND.md)。字体、界面图标、Gradle 和运行时保留各自许可，详见 [移动端第三方清单](planner/THIRD_PARTY_NOTICES.md) 与 [Windows 分发说明](windows/THIRD_PARTY_NOTICES.md)。
+
+欢迎带着具体场景和复现步骤参与改进。请先阅读 [贡献指南](CONTRIBUTING.md)、[隐私说明](PRIVACY.md) 和 [安全报告方式](SECURITY.md)。

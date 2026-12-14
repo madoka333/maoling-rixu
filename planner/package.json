@@ -1,0 +1,24 @@
+{
+  "name": "maoling-rixu",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "猫铃日序 · 本地优先的日程、备忘与习惯管理",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "e2e": "node scripts/build.mjs && node tests/e2e/run.mjs",
+    "apk": "node scripts/build.mjs && node scripts/android.mjs",
+    "e2e:all": "node scripts/build.mjs && node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.50.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "androidVersionCode": 24,
+  "license": "MIT"
+}

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>MaolingRixu</AssemblyName>
+    <Product>猫铃日序</Product>
+    <Version>2.0.0</Version>
+    <Authors>madoka333</Authors>
+    <Description>本地优先的计划与备忘</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\maolingrixu.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\kitten.png" Link="assets\kitten.png" />
+    <Resource Include="..\..\assets\maolingrixu.ico" Link="assets\maolingrixu.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Planner.Core\Planner.Core.csproj" />
+    <ProjectReference Include="..\Planner.Infrastructure\Planner.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

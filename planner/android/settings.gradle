@@ -1,0 +1,2 @@
+rootProject.name = 'maoling-rixu'
+include ':app'

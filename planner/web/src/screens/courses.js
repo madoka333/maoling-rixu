@@ -1,0 +1,218 @@
+import { localDate, addDays, startMs, endMs, DEFAULT_COURSE_SCHEDULE } from '../index.js';
+import { coursesForDate, weekNumberForDate, weeksLabel, dayLabel, courseDraftIssue } from '../domain/courses.js';
+import { periodsLabel } from '../domain/course-schedule.js';
+import { isTimetableEnabled } from '../domain/timetable-policy.js';
+import { sheet, btn, esc, segmented } from '../ui/components.js';
+import { icon } from '../ui/icons.js';
+
+function mondayOf(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  const dow = new Date(y, m - 1, d, 12).getDay();
+  return addDays(date, -((dow + 6) % 7));
+}
+function endTime(start, min) {
+  const [h, m] = start.split(':').map(Number);
+  const t = (h * 60 + m + Number(min)) % 1440;
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+export function renderCourseBlock(ctx) {
+  const { state, now } = ctx;
+  if (!isTimetableEnabled(state)) return '';
+  const term = state.term, courses = state.courses || [];
+  const today = localDate(now);
+  if (!term || !courses.length) {
+    return '<a class="course-strip course-empty" data-action="open-courses"><span class="mono">COURSES</span>' +
+      '<span>还没有课表 · 设置学期并导入</span><span>去设置 ' + icon('right', 13) + '</span></a>';
+  }
+  const week = weekNumberForDate(today, term);
+  const todayCourses = coursesForDate(courses, today, term, state.courseSchedule);
+  const started = today >= term.startDate;
+  const ended = week === null && started;
+  let head;
+  if (week) head = '第 ' + week + ' 周 · 今日课程';
+  else head = ended ? '学期已结束' : '学期未开始';
+  let rows = '';
+  const pending = courses.filter(c => c.timeMode === 'unscheduled');
+  if (todayCourses.length) {
+    const overlaps = [];
+    for (let i = 0; i < todayCourses.length; i++) for (let j = i + 1; j < todayCourses.length; j++) {
+      if (startMs(todayCourses[i]) < endMs(todayCourses[j]) && startMs(todayCourses[j]) < endMs(todayCourses[i])) overlaps.push(1);
+    }
+    rows = '<div class="course-rows">' + todayCourses.map(c =>
+      '<div class="course-row"><span class="course-time mono">' + esc(c.start + '–' + endTime(c.start, c.durationMin)) + '</span>' +
+      '<span class="course-title">' + esc(c.title) + '</span>' +
+      (c.location ? '<span class="course-place">' + esc(c.location) + '</span>' : '') + '</div>'
+    ).join('') + '</div>' + (overlaps.length ? '<p class="course-overlap">该周有 ' + overlaps.length + ' 组课程重叠，均已保留。</p>' : '');
+  } else {
+    rows = '<p class="course-none">' + (week ? '今天没课。' : '按当前学期，今天没有课程。') + '</p>';
+  }
+  if (pending.length) rows += '<a class="course-pending" data-action="open-courses">待排课 · ' + pending.length + ' 门 · 去补全</a>';
+  return '<section class="course-strip"><div class="course-head"><span class="mono">COURSES</span>' +
+    '<span>' + esc(head) + '</span><span class="spacer"></span>' +
+    btn('管理课表', { action: 'open-courses', size: 'sm', variant: 'ghost' }) + '</div>' + rows + '</section>';
+}
+
+function scheduleEditorHtml(schedule) {
+  if (!schedule) return '';
+  const source = schedule || DEFAULT_COURSE_SCHEDULE;
+  return '<details class="course-schedule-editor"><summary>作息节次设置</summary>' +
+    '<div class="course-schedule-mode"><label class="field"><span class="field-label">模式</span><select class="input" id="schedule-mode">' +
+    [['auto','自动冬夏'],['winter','固定冬季'],['summer','固定夏季']].map(([key,label]) => '<option value="' + key + '"' + (schedule.mode === key ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></label></div>' +
+    '<div class="course-schedule-table">' +
+    Array.from({ length: 11 }, (_, i) => i + 1).map(n => {
+      const w = source.winter.find(p => p.period === n) || { start: '', end: '' };
+      const su = source.summer.find(p => p.period === n) || { start: '', end: '' };
+      return '<div class="course-schedule-period"><b>第 ' + n + ' 节</b>' +
+        '<input class="input" id="schedule-winter-' + n + '-start" type="time" value="' + esc(w.start) + '">' +
+        '<input class="input" id="schedule-winter-' + n + '-end" type="time" value="' + esc(w.end) + '">' +
+        '<input class="input" id="schedule-summer-' + n + '-start" type="time" value="' + esc(su.start) + '">' +
+        '<input class="input" id="schedule-summer-' + n + '-end" type="time" value="' + esc(su.end) + '">' +
+        '</div>';
+    }).join('') + '</div>' +
+    '<div class="course-schedule-legend"><span>冬开始</span><span>冬结束</span><span>夏开始</span><span>夏结束</span></div>' +
+    btn('保存作息', { action: 'save-schedule', variant: 'primary', size: 'sm' }) + '</details>';
+}
+
+function scheduleModeLabel(mode) {
+  return mode === 'auto' ? '自动冬夏' : mode === 'winter' ? '固定冬季' : mode === 'summer' ? '固定夏季' : '未配置';
+}
+function scheduleDiffRows(current, candidate) {
+  const rows = [];
+  for (const [season, label] of [['winter', '冬季'], ['summer', '夏季']]) {
+    const before = new Map((current?.[season] || []).map(row => [row.period, row]));
+    const after = new Map((candidate?.[season] || []).map(row => [row.period, row]));
+    const periods = [...new Set([...before.keys(), ...after.keys()])].sort((a, b) => a - b);
+    for (const period of periods) {
+      const a = before.get(period), b = after.get(period);
+      if (a && b && a.start === b.start && a.end === b.end) continue;
+      rows.push({ season: label, period, before: a, after: b });
+    }
+  }
+  return rows;
+}
+function scheduleDiffHtml(current, candidate) {
+  const rows = scheduleDiffRows(current, candidate);
+  const mode = '模式：' + (current ? scheduleModeLabel(current.mode) + ' → ' : '') + scheduleModeLabel(candidate.mode);
+  const head = '<div class="course-schedule-diff"><b>导入时一并保存的作息</b><p>' + esc(mode) + (current ? '' : '（当前未配置）') + '</p>';
+  if (!rows.length) return head + '<p>与当前作息各节次时间一致。</p></div>';
+  return head + '<div class="course-schedule-diff-list">' + rows.map(row => {
+    const label = row.season + ' 第 ' + row.period + ' 节';
+    if (row.before && row.after) return '<div><span>' + esc(label) + '</span><span>' + esc(row.before.start + '–' + row.before.end) + ' → ' + esc(row.after.start + '–' + row.after.end) + '</span></div>';
+    if (row.before) return '<div><span>' + esc(label) + '</span><span>' + esc(row.before.start + '–' + row.before.end) + ' → 移除</span></div>';
+    return '<div><span>' + esc(label) + '</span><span>新增 ' + esc(row.after.start + '–' + row.after.end) + '</span></div>';
+  }).join('') + '</div></div>';
+}
+
+export function renderCoursesSheet(ctx) {
+  const { state, ui, now } = ctx;
+  const sheetState = ui.sheet || {};
+  const term = state.term;
+  const start = term?.startDate || mondayOf(localDate(now));
+  const total = term?.totalWeeks || 20;
+  const termDraft = sheetState.courseTermDraft || { startDate: start, totalWeeks: total };
+  const dirty = Boolean(sheetState.courseTermDirty);
+  const view = sheetState.courseView || 'csv';
+  const err = sheetState.courseError ? '<div class="form-error show">' + esc(sheetState.courseError) + '</div>' : '<div class="form-error"></div>';
+  const termHtml = '<div class="course-term"><div class="course-term-head"><strong>学期</strong><span>第 1 周从周一开始</span></div>' +
+    '<div class="course-term-grid"><label class="field"><span class="field-label">第 1 周周一</span>' +
+    '<input class="input" id="course-term-start" type="date" value="' + esc(termDraft.startDate || '') + '"></label>' +
+    '<label class="field"><span class="field-label">总周数</span><input class="input" id="course-term-weeks" type="number" min="1" max="30" value="' + esc(termDraft.totalWeeks || '') + '"></label>' +
+    btn(term ? '更新学期' : '保存学期', { action: 'save-term', variant: 'ghost' }) + '</div>' +
+    '<p class="course-term-dirty" data-term-dirty' + (dirty ? '' : ' hidden') + '>学期有未保存修改，先更新学期再识别或导入。</p>' +
+    '<div class="course-schedule-row"><span>作息：' + (state.courseSchedule ? '自动冬夏 · 已配置' : '未配置') + '</span>' +
+    (state.courseSchedule ? '' : btn('填入参考冬夏作息', { action: 'use-default-schedule', variant: 'ghost', size: 'sm' })) + '</div>' + scheduleEditorHtml(state.courseSchedule) + '</div>';
+
+  const tabs = segmented('课表导入方式', [{ key: 'csv', label: 'CSV 文件' }, { key: 'manual', label: '手动添加' }, { key: 'image', label: '图片识别' }], view, 'course-view');
+  let body;
+  if (view === 'csv') {
+    const preview = sheetState.coursePreview;
+    body = '<p class="confirm-copy">选择从教务系统或 Excel 导出的 CSV/TSV。第一行是表头：课程、星期、开始、结束、地点、周次。周次支持 1-16、1-16单周、1,3,5。</p>' +
+      (term ? '' : '<div class="form-error show">先保存学期，才能导入课程。</div>') +
+      '<label class="course-file-label"><span class="btn btn-ghost">' + icon('upload', 16) + '<span>选择 CSV 文件</span></span>' +
+      '<input id="course-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,application/vnd.ms-excel"' + (term && !dirty ? '' : ' disabled') + '></label>' +
+      (sheetState.courseFileName ? '<p class="course-file-name">' + esc(sheetState.courseFileName) + '</p>' : '') +
+      (preview ? '<div class="import-preview">检查通过：' + preview.count + ' 门课程。</div>' : '') +
+      '<div class="settings-actions">' + btn('替换课表并导入', { action: 'confirm-course-import', variant: 'primary', disabled: !preview || !term || dirty }) + '</div>';
+  } else if (view === 'image') {
+    const images = sheetState.courseImages || (sheetState.courseImage ? [sheetState.courseImage] : []);
+    const drafts = sheetState.courseDrafts || [];
+    const scheduleDraft = sheetState.courseScheduleDraft || null;
+    const effectiveSchedule = scheduleDraft || state.courseSchedule;
+    const issues = drafts.map(d => courseDraftIssue(d, { totalWeeks: total, schedule: effectiveSchedule }));
+    const configured = Boolean(state.settings.apiBaseUrl && state.settings.model);
+    const rows = drafts.map((d, i) => {
+      const issue = issues[i];
+      return '<div class="course-image-row' + (issue ? ' error' : '') + '" data-course-row="' + i + '">' +
+        '<div class="course-image-row-head"><span>第 ' + (i + 1) + ' 行</span><button type="button" class="icon-btn" data-action="delete-course-draft" data-id="' + i + '" aria-label="删除识别行">' + icon('trash', 15) + '</button></div>' +
+        '<input class="input" data-course-field="title" data-course-index="' + i + '" maxlength="80" value="' + esc(d.title || '') + '" placeholder="课程名（必须补全）">' +
+        '<div class="course-image-grid"><label class="course-image-field"><span>时间方式</span><select class="input" data-course-field="timeMode" data-course-index="' + i + '">' +
+        ['fixed','periods','unscheduled'].map(mode => '<option value="' + mode + '"' + (d.timeMode === mode ? ' selected' : '') + '>' + ({fixed:'固定时间',periods:'按节次',unscheduled:'待排课'})[mode] + '</option>').join('') + '</select></label>' +
+        '<label class="course-image-field"><span>星期</span><select class="input" data-course-field="weekday" data-course-index="' + i + '"><option value="">未识别</option>' +
+        [1,2,3,4,5,6,7].map(n => '<option value="' + n + '"' + (d.weekday === n ? ' selected' : '') + '>' + dayLabel(n) + '</option>').join('') + '</select></label>' +
+        '<label class="course-image-field"><span>地点</span><input class="input" data-course-field="location" data-course-index="' + i + '" maxlength="100" value="' + esc(d.location || '') + '" placeholder="地点"></label></div>' +
+        '<div class="course-image-grid"><label class="course-image-field"><span>节次</span><input class="input" data-course-field="periods" data-course-index="' + i + '" value="' + esc(d.periodsText || (d.periods || []).join(',')) + '" placeholder="5-8"></label>' +
+        '<label class="course-image-field"><span>固定开始</span><input class="input" data-course-field="start" data-course-index="' + i + '" type="time" value="' + esc(d.start || '') + '"></label>' +
+        '<label class="course-image-field"><span>固定分钟</span><input class="input" data-course-field="durationMin" data-course-index="' + i + '" type="number" min="5" max="480" value="' + (d.durationMin == null ? '' : esc(d.durationMin)) + '"></label></div>' +
+        '<label class="course-image-field"><span>教学周</span><input class="input" data-course-field="weeks" data-course-index="' + i + '" value="' + esc(d.weeksText || (d.weeks || []).join(',')) + '" placeholder="1-16"></label>' +
+        (issue ? '<div class="course-image-issue">' + esc(issue) + '</div>' : '') + '</div>';
+    }).join('');
+    const thumbs = images.length ? '<div class="course-image-batch">' + images.map((image, i) =>
+      '<div class="course-image-card"><img class="course-image-preview" src="' + esc(image.previewUrl || image.dataUrl) + '" alt="课表图片 ' + (i + 1) + '">' +
+      '<select class="input" data-course-image-role="role" data-course-image-index="' + i + '">' +
+      [['auto','自动判断'],['timetable','课表页'],['schedule','作息参考']].map(([key,label]) => '<option value="' + key + '"' + ((image.role || 'auto') === key ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>' +
+      '<div class="course-image-actions"><button type="button" class="icon-btn" data-action="move-course-image" data-id="' + i + '" data-dir="-1" aria-label="上移图片">↑</button>' +
+      '<button type="button" class="icon-btn" data-action="move-course-image" data-id="' + i + '" data-dir="1" aria-label="下移图片">↓</button>' +
+      '<button type="button" class="icon-btn" data-action="remove-course-image" data-id="' + i + '" aria-label="移除图片">' + icon('trash', 15) + '</button></div></div>'
+    ).join('') + '</div>' : '';
+    body = '<p class="confirm-copy">图片会发送到设置里的 AI 服务（' + esc(state.settings.apiBaseUrl || '未配置') + ' / ' + esc(state.settings.model || '未配置') + '）。不会发送计划、备忘或已保存课表；识别只生成待确认草稿。最多 6 张。</p>' +
+      (term ? '' : '<div class="form-error show">先保存学期，才能识别。</div>') +
+      '<label class="course-file-label"><span class="btn btn-ghost">' + icon('upload', 16) + '<span>选择课表图片</span></span>' +
+      '<input id="course-image" type="file" multiple accept="image/jpeg,image/png,image/webp"' + (term && !dirty ? '' : ' disabled') + '></label>' +
+      thumbs +
+      (sheetState.courseWarnings?.length ? '<div class="course-image-warnings">' + sheetState.courseWarnings.map(w => '<p>' + esc(w) + '</p>').join('') + '</div>' : '') +
+      (sheetState.courseScheduleCandidate ? '<div class="course-schedule-candidate"><div><span>识别到一份作息候选（' + scheduleModeLabel(sheetState.courseScheduleCandidate.mode) + '）。' +
+        (scheduleDraft ? '已选择，导入课程时一并保存。' : '不会自动替换；先核对差异再采用。') + '</span>' +
+        scheduleDiffHtml(state.courseSchedule, scheduleDraft || sheetState.courseScheduleCandidate) + '</div>' +
+        (scheduleDraft ? btn('改用当前作息', { action: 'clear-recognized-schedule', variant: 'ghost', size: 'sm' })
+          : btn('采用识别作息', { action: 'use-recognized-schedule', variant: 'ghost', size: 'sm' })) + '</div>' : '') +
+      (sheetState.courseUnresolved?.length ? '<details class="course-unresolved"><summary>待核对文字 ' + sheetState.courseUnresolved.length + ' 条</summary>' + sheetState.courseUnresolved.map(t => '<p>' + esc(t) + '</p>').join('') + '</details>' : '') +
+      '<div class="settings-actions">' + btn(sheetState.courseBusy ? '识别中…' : '识别这 ' + images.length + ' 张图', { action: 'start-course-recognition', variant: 'primary', disabled: !images.length || !term || !configured || sheetState.courseBusy || dirty }) +
+      (sheetState.courseBusy ? btn('取消识别', { action: 'cancel-course-recognition', variant: 'ghost' }) : '') + '</div>' +
+      (effectiveSchedule ? '' : '<p class="settings-note">按节次课程需要先配置作息；可用上方「填入参考冬夏作息」。</p>') +
+      (rows ? '<div class="course-image-list">' + rows + '</div>' : '') +
+      (drafts.length ? '<div class="settings-actions">' + btn(scheduleDraft ? '导入课程并保存作息' : '替换课表并导入', { action: 'confirm-course-image', variant: 'primary', disabled: sheetState.courseBusy || dirty || issues.some(Boolean) }) + '</div>' : '');
+  } else {
+    const course = sheetState.courseEdit || {};
+    body = '<div class="form-stack"><label class="field"><span class="field-label">时间方式</span><select class="input" id="manual-course-mode">' +
+      '<option value="fixed"' + ((course.timeMode || 'fixed') === 'fixed' ? ' selected' : '') + '>固定时间</option>' +
+      '<option value="periods"' + (course.timeMode === 'periods' ? ' selected' : '') + '>按节次</option>' +
+      '<option value="unscheduled"' + (course.timeMode === 'unscheduled' ? ' selected' : '') + '>待排课</option></select></label>' +
+      '<label class="field"><span class="field-label">课程名</span>' +
+      '<input class="input" id="manual-course-title" maxlength="80" value="' + esc(course.title || '') + '" placeholder="高等数学"></label>' +
+      '<div class="course-term-grid"><label class="field"><span class="field-label">星期</span><select class="input" id="manual-course-day">' +
+      [1, 2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + ((course.weekday || 1) === n ? ' selected' : '') + '>' + dayLabel(n) + '</option>').join('') + '</select></label>' +
+      '<label class="field"><span class="field-label">地点</span><input class="input" id="manual-course-place" maxlength="100" value="' + esc(course.location || '') + '"></label></div>' +
+      '<label class="field"><span class="field-label">节次 <span class="hint">按节次时填，如 5-8</span></span><input class="input" id="manual-course-periods" value="' + esc((course.periods || []).join(',')) + '" placeholder="5-8"></label>' +
+      '<div class="course-term-grid"><label class="field"><span class="field-label">开始（固定）</span><input class="input" id="manual-course-start" type="time" value="' + esc(course.start || '08:00') + '"></label>' +
+      '<label class="field"><span class="field-label">结束（固定）</span><input class="input" id="manual-course-end" type="time" value="' + esc(course.end || '09:40') + '"></label></div>' +
+      '<label class="field"><span class="field-label">教学周 <span class="hint">待排课可留空；如 1-16、1-16单周</span></span><input class="input" id="manual-course-weeks" value="' + esc(course.weeks || '1-' + total) + '"></label>' +
+      btn('加入课表', { action: 'add-course', variant: 'primary', disabled: !term || dirty }) + '</div>';
+  }
+  const list = (state.courses || []).slice().sort((a, b) => a.weekday - b.weekday || String(a.start || '').localeCompare(String(b.start || ''))).map(c =>
+    '<div class="course-edit-row"><span class="mono">' + (c.timeMode === 'unscheduled' ? '待排' : dayLabel(c.weekday) + ' ' + (c.timeMode === 'periods' ? periodsLabel(c.periods) : esc(c.start || ''))) + '</span>' +
+    '<span class="course-edit-main"><b>' + esc(c.title) + '</b><span>' + esc(weeksLabel(c.weeks)) + (c.location ? ' · ' + esc(c.location) : '') + '</span></span>' +
+    '<button type="button" class="icon-btn" data-action="delete-course" data-id="' + esc(c.id) + '" aria-label="删除课程">' + icon('trash', 17) + '</button></div>'
+  ).join('');
+  const clear = sheetState.courseClear
+    ? '<div class="form-error show">会清空全部 ' + (state.courses || []).length + ' 门课程，但保留学期设置。</div>' +
+      '<div class="settings-actions">' + btn('取消', { action: 'cancel-clear-courses', variant: 'ghost' }) + btn('确认清空', { action: 'clear-courses', variant: 'danger' }) + '</div>'
+    : '<div class="settings-actions">' + btn('清空课表', { action: 'ask-clear-courses', variant: 'danger', disabled: !(state.courses || []).length }) + '</div>';
+  return sheet({
+    title: '课表', sub: 'TIMETABLE / 学期与课程',
+    body: termHtml + err + tabs + '<div class="course-sheet-body">' + body + '</div>' +
+      '<div class="course-list-head"><strong>当前课程</strong><span>' + (state.courses || []).length + ' 门</span></div>' +
+      '<div class="course-edit-list">' + (list || '<p class="muted small">还没有课程。</p>') + '</div>' + clear +
+      '<p class="settings-note">课表只保存在本机。CSV/图片导入会替换全部课程；手动添加会追加。图片识别只生成待确认草稿，不直接写入。</p>',
+    footer: btn('关闭', { action: 'close-sheet', variant: 'ghost' })
+  });
+}

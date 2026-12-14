@@ -1,0 +1,93 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/bricolage-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url("../assets/fonts/plex-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/plex-mono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../assets/fonts/plex-mono-500.woff2") format("woff2");
+}
+
+/* Paper, sea glass, brass and vermilion. Text colours are paired with opaque surfaces. */
+:root {
+  color-scheme: light;
+  --canvas: #f6f6ef;
+  --paper: #fffefa;
+  --surface: #fffefa;
+  --surface-2: #eff4ed;
+  --surface-3: #e4efe8;
+  --surface-solid: var(--paper);
+  --bg: var(--canvas);
+  --text-primary: #153635;
+  --text-secondary: #3b5554;
+  --text-muted: #546c66;
+  --border-normal: #d8e3da;
+  --border-strong: #b3c9c1;
+  --panel-edge: var(--border-normal);
+  --action-color: #006b68;
+  --action-faint: #d8f1e9;
+  --on-action: #fafff9;
+  --stamp: #b04031;
+  --stamp-soft: #ffede5;
+  --ok: #226443;
+  --ok-soft: #e0f4dc;
+  --warn: #845303;
+  --warn-soft: #fff0c7;
+  --crit: #ab3029;
+  --crit-soft: #ffe8e5;
+  --shadow: 0 3px 9px -5px #164f4926, 0 12px 36px -22px #17434126;
+  --shadow-lift: 0 12px 28px -14px #14413b42, 0 6px 38px -22px #14413b2b;
+  --radius: 18px;
+  --radius-sm: 11px;
+  --font-display: "Bricolage Grotesque", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, monospace;
+  --bar-h: 62px;
+  --nav-h: 72px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101f20;
+  --paper: #192e2f;
+  --surface: #192e2f;
+  --surface-2: #203a3a;
+  --surface-3: #284745;
+  --text-primary: #edf7ef;
+  --text-secondary: #c5ded7;
+  --text-muted: #a4c1ba;
+  --border-normal: #314d4b;
+  --border-strong: #54706d;
+  --action-color: #73d9c8;
+  --action-faint: #1d4540;
+  --on-action: #0a2b2a;
+  --stamp: #ff9c84;
+  --stamp-soft: #4d302a;
+  --ok: #a0e3ac;
+  --ok-soft: #214034;
+  --warn: #ffd078;
+  --warn-soft: #43371e;
+  --crit: #ffa096;
+  --crit-soft: #4d2626;
+  --shadow: 0 4px 16px -12px #031413db;
+  --shadow-lift: 0 16px 46px -14px #051110da;
+}

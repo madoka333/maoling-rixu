@@ -1,0 +1,44 @@
+import { assert } from '../core/errors.js';
+import { id } from '../core/id.js';
+import { memoFields } from './validation.js';
+export function compareMemos(first, second) {
+  if (first.pinned !== second.pinned) return first.pinned ? -1 : 1;
+  return second.updatedAt - first.updatedAt;
+}
+
+export function searchMemos(memos, query = '') {
+  const q = query.trim().toLocaleLowerCase();
+  return memos.filter(m => m.body.toLocaleLowerCase().includes(q))
+    .sort(compareMemos);
+}
+export function createMemos(store, clock = Date.now) {
+  return {
+    create(input) {
+      const now = clock(), m = { id: id('me'), ...memoFields(input), createdAt: now, updatedAt: now };
+      store.update(s => { s.memos.push(m); });
+      return m.id;
+    },
+    update(memoId, patch) {
+      store.update(s => {
+        const m = s.memos.find(m => m.id === memoId);
+        assert(m, '备忘已不存在', 'NOT_FOUND');
+        Object.assign(m, memoFields({ ...m, ...patch }), { updatedAt: clock() });
+      });
+    },
+    remove(memoId) {
+      let removed;
+      store.update(s => {
+        const index = s.memos.findIndex(m => m.id === memoId);
+        assert(index >= 0, '备忘已不存在', 'NOT_FOUND');
+        [removed] = s.memos.splice(index, 1);
+      });
+      return removed;
+    },
+    restore(memo) {
+      store.update(s => {
+        assert(!s.memos.some(m => m.id === memo.id), '备忘已经存在');
+        s.memos.push(memo);
+      });
+    }
+  };
+}

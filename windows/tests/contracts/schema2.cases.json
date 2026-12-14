@@ -1,0 +1,373 @@
+{
+  "note": "跨端契约样例。expect.valid=false 时 mustContainErrorCode 指出必须出现的错误码。",
+  "generatedFor": "schemaVersion 2",
+  "cases": [
+    {
+      "caseId": "plan.unscheduled.valid",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "plans": [
+          {
+            "id": "pl_a",
+            "title": "无规划任务",
+            "note": "",
+            "date": null,
+            "start": null,
+            "durationMin": null,
+            "priority": "medium",
+            "status": "todo",
+            "repeat": "none",
+            "repeatDays": [],
+            "repeatEndDate": null,
+            "lastDoneDate": null,
+            "aiPlanningDate": "2026-10-26",
+            "createdAt": 1,
+            "updatedAt": 1,
+            "completedAt": null
+          }
+        ]
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "caseId": "plan.halfScheduled.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "plans": [
+          {
+            "id": "pl_b",
+            "title": "半空",
+            "note": "",
+            "date": "2026-10-26",
+            "start": null,
+            "durationMin": 30,
+            "priority": "medium",
+            "status": "todo",
+            "repeat": "none",
+            "repeatDays": [],
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "plan.schedule.partial"
+      }
+    },
+    {
+      "caseId": "plan.repeatOnUnscheduled.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "plans": [
+          {
+            "id": "pl_c",
+            "title": "无规划重复",
+            "note": "",
+            "date": null,
+            "start": null,
+            "durationMin": null,
+            "priority": "medium",
+            "status": "todo",
+            "repeat": "daily",
+            "repeatDays": [],
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "plan.repeat.unscheduled"
+      }
+    },
+    {
+      "caseId": "plan.repeatDays.sundayIsZero",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "plans": [
+          {
+            "id": "pl_d",
+            "title": "周日重复",
+            "note": "",
+            "date": "2026-10-25",
+            "start": "08:00",
+            "durationMin": 30,
+            "priority": "high",
+            "status": "todo",
+            "repeat": "weekly",
+            "repeatDays": [
+              0,
+              3
+            ],
+            "repeatEndDate": null,
+            "lastDoneDate": null,
+            "aiPlanningDate": null,
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "caseId": "plan.repeatDaySeven.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "plans": [
+          {
+            "id": "pl_e",
+            "title": "非法星期",
+            "note": "",
+            "date": "2026-10-26",
+            "start": "08:00",
+            "durationMin": 30,
+            "priority": "medium",
+            "status": "todo",
+            "repeat": "weekly",
+            "repeatDays": [
+              7
+            ],
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "plan.repeatDays.invalid"
+      }
+    },
+    {
+      "caseId": "plan.repeatEndBeforeStart.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "plans": [
+          {
+            "id": "pl_f",
+            "title": "结束早于开始",
+            "note": "",
+            "date": "2026-10-26",
+            "start": "08:00",
+            "durationMin": 30,
+            "priority": "medium",
+            "status": "todo",
+            "repeat": "daily",
+            "repeatDays": [],
+            "repeatEndDate": "2026-10-20",
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "plan.repeatEnd.beforeStart"
+      }
+    },
+    {
+      "caseId": "course.weekdaySevenIsSunday",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "term": {
+          "startDate": "2026-08-31",
+          "totalWeeks": 20
+        },
+        "courses": [
+          {
+            "id": "co_a",
+            "title": "高数",
+            "location": "教三",
+            "note": "",
+            "timeMode": "fixed",
+            "weekday": 7,
+            "weeks": [
+              1,
+              2
+            ],
+            "start": "08:00",
+            "durationMin": 90,
+            "startPeriod": null,
+            "endPeriod": null,
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "caseId": "course.weekdayZero.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "term": {
+          "startDate": "2026-08-31",
+          "totalWeeks": 20
+        },
+        "courses": [
+          {
+            "id": "co_b",
+            "title": "高数",
+            "location": "",
+            "note": "",
+            "timeMode": "fixed",
+            "weekday": 0,
+            "weeks": [
+              1
+            ],
+            "start": "08:00",
+            "durationMin": 90,
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "course.weekday"
+      }
+    },
+    {
+      "caseId": "course.withoutTerm.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "term": null,
+        "courses": [
+          {
+            "id": "co_c",
+            "title": "无学期课程",
+            "location": "",
+            "note": "",
+            "timeMode": "unscheduled",
+            "weekday": 1,
+            "weeks": [],
+            "createdAt": 1,
+            "updatedAt": 1
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "courses.needTerm"
+      }
+    },
+    {
+      "caseId": "term.notMonday.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "term": {
+          "startDate": "2026-09-01",
+          "totalWeeks": 20
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "term.startNotMonday"
+      }
+    },
+    {
+      "caseId": "settings.urlWithQuery.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "settings": {
+          "apiBaseUrl": "https://api.example.com/v1?token=x",
+          "apiKey": "",
+          "model": "m",
+          "theme": "system",
+          "timetableEnabled": false
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "settings.url.invalid"
+      }
+    },
+    {
+      "caseId": "schedule.endBeforeStart.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "courseSchedule": {
+          "mode": "auto",
+          "summerStart": "05-01",
+          "winterStart": "10-01",
+          "winter": [
+            {
+              "period": 1,
+              "start": "08:45",
+              "end": "08:00"
+            }
+          ],
+          "summer": [
+            {
+              "period": 1,
+              "start": "08:00",
+              "end": "08:45"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "schedule.winter.order"
+      }
+    },
+    {
+      "caseId": "decision.valid",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "decisions": [
+          {
+            "id": "de_a",
+            "createdAt": 1,
+            "contextHash": "abc",
+            "model": "mock-model",
+            "verdict": "先做高数",
+            "summary": "两小时",
+            "appliedAt": null
+          }
+        ]
+      },
+      "expect": {
+        "valid": true
+      }
+    },
+    {
+      "caseId": "decision.badPrefix.rejected",
+      "now": "2026-10-26T09:00:00+08:00",
+      "timezone": "Asia/Shanghai",
+      "input": {
+        "decisions": [
+          {
+            "id": "xx_a",
+            "createdAt": 1,
+            "contextHash": "abc",
+            "model": "mock-model"
+          }
+        ]
+      },
+      "expect": {
+        "valid": false,
+        "errorCode": "decision.id"
+      }
+    }
+  ]
+}

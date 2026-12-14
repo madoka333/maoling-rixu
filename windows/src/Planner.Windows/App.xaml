@@ -1,0 +1,15 @@
+<Application x:Class="Planner.Windows.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="Shell/MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="BgBrush" Color="#F6F6EF"/>
+        <SolidColorBrush x:Key="PanelBrush" Color="#FCFDF8"/>
+        <SolidColorBrush x:Key="InkBrush" Color="#153635"/>
+        <SolidColorBrush x:Key="Ink2Brush" Color="#3B5554"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#006B68"/>
+        <SolidColorBrush x:Key="StampBrush" Color="#B04031"/>
+        <SolidColorBrush x:Key="OkBrush" Color="#206545"/>
+        <SolidColorBrush x:Key="RuleBrush" Color="#C6D8D0"/>
+    </Application.Resources>
+</Application>
