@@ -1,7 +1,5 @@
 <resources>
     <color name="ground">#F6F6EF</color>
-    <color name="ink">#183B3A</color>
     <color name="accent">#006B68</color>
-    <color name="stamp">#B04031</color>
     <color name="ic_launcher_background">#01595D</color>
 </resources>
