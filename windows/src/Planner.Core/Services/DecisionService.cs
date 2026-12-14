@@ -34,13 +34,13 @@ public sealed class DecisionService
     public AiFailure LastFailure { get; private set; } = AiFailure.None;
     public string? LastFailureDetail { get; private set; }
 
-    public bool IsConfigured => _session.State.Settings.ApiBaseUrl.Length > 0
-                                && _session.State.Settings.Model.Length > 0
-                                && _secrets.HasSecret;
+    public bool IsConfigured => _session.State.Settings.Model.Length > 0
+        && AiEndpoint.TryResolve(_session.State.Settings.ApiBaseUrl, out var target) && _secrets.CanUse(target);
 
     /// <summary>连接测试：只发一次极短请求，不写入裁决历史。</summary>
     public async Task<AiResult> TestConnectionAsync(CancellationToken cancellationToken)
     {
+        if (!IsConfigured) return AiResult.Fail(AiFailure.NotConfigured);
         var prompt = BuildPrompt("只回复一个词：OK", "连接测试");
         if (prompt is null) return AiResult.Fail(AiFailure.NotConfigured);
         var result = await _client.CompleteAsync(prompt, cancellationToken);
@@ -53,6 +53,7 @@ public sealed class DecisionService
     public async Task<DecisionOutcome> GenerateAsync(string requestId, DateOnly today, string contentVersion, CancellationToken cancellationToken)
     {
         if (!IsConfigured) return Fail(AiFailure.NotConfigured, "尚未配置服务地址、模型或 Key");
+        if (_session.Version != contentVersion) return Fail(AiFailure.Cancelled, "stateChanged");
 
         var snapshot = AiContext.Build(_session.State, today);
         if (snapshot.Plans.Count == 0) return Fail(AiFailure.InvalidResponse, "今天没有纳入规划的计划");
@@ -95,6 +96,9 @@ public sealed class DecisionService
         LastFailureDetail = null;
         return new DecisionOutcome(AiFailure.None, decision, null);
     }
+
+    public bool MatchesContext(Decision decision, DateOnly today) =>
+        decision.ContextHash == Hash(AiContext.BuildUserPrompt(AiContext.Build(_session.State, today)));
 
     /// <summary>只预览，不修改用户数据。</summary>
     public ApplyPreview Preview(Decision decision) => SchedulePreview.Build(_session.State, decision);

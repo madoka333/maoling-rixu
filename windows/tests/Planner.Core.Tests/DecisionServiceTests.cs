@@ -18,7 +18,7 @@ public class DecisionServiceTests
             s.Settings.TimetableEnabled = timetable;
         });
         var secrets = new MemorySecretStore();
-        if (configured) secrets.Write("test-key");
+        if (configured) secrets.Write(AiEndpoint.Resolve(session.State.Settings.ApiBaseUrl), "test-key");
         var client = new FakeAiClient();
         return (new DecisionService(session, client, secrets), session, client, secrets);
     }
@@ -68,6 +68,36 @@ public class DecisionServiceTests
     }
 
     [Fact]
+    public async Task NewAddressInStateDoesNotMakeACallWithPreviousCredential()
+    {
+        var (svc, session, client, _) = Make();
+        Assert.True(session.Commit(s => s.Settings.ApiBaseUrl = "https://api.example.com/v2").Ok);
+        Assert.False(svc.IsConfigured);
+        var result = await svc.TestConnectionAsync(CancellationToken.None);
+        Assert.Equal(AiFailure.NotConfigured, result.Failure);
+        Assert.Equal(0, client.Calls);
+    }
+
+    [Fact]
+    public async Task StalePreviewDoesNotSendOrApplyChangedPlans()
+    {
+        var (svc, session, client, _) = Make();
+        var day = new DateOnly(2026, 10, 26);
+        var old = session.Version;
+        Assert.True(session.Commit(s => s.Plans.Add(Scheduled("pl_a", "整理书架", "09:00"))).Ok);
+        Assert.Equal(AiFailure.Cancelled, (await svc.GenerateAsync("a", day, old, CancellationToken.None)).Failure);
+        Assert.Equal(0, client.Calls);
+        Assert.True((await svc.GenerateAsync("b", day, session.Version, CancellationToken.None)).Ok);
+        var decision = Assert.Single(session.State.Decisions);
+        Assert.True(svc.MatchesContext(decision, day));
+        Assert.False(svc.MatchesContext(decision, day.AddDays(1)));
+        Assert.True(session.Commit(s => s.Memos.Add(new Memo { Id = "me_a", Body = "本地" })).Ok);
+        Assert.True(svc.MatchesContext(decision, day));
+        Assert.True(session.Commit(s => s.Plans[0].Note = "新备注").Ok);
+        Assert.False(svc.MatchesContext(decision, day));
+    }
+
+    [Fact]
     public async Task Generate_NotConfiguredFailsWithoutCall()
     {
         var (svc, _, client, _) = Make(configured: false);
@@ -79,8 +109,8 @@ public class DecisionServiceTests
     [Fact]
     public async Task Generate_EmptyContextFails()
     {
-        var (svc, _, client, _) = Make();
-        var result = await svc.GenerateAsync("r1", new DateOnly(2026, 10, 26), string.Empty, CancellationToken.None);
+        var (svc, session, client, _) = Make();
+        var result = await svc.GenerateAsync("r1", new DateOnly(2026, 10, 26), session.Version, CancellationToken.None);
         Assert.False(result.Ok);
         Assert.Equal(0, client.Calls);
     }

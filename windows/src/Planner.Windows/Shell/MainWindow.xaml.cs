@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         clock.Tick += (_, _) => _viewModel.RefreshClock();
         Activated += (_, _) => { _viewModel.RefreshClock(); clock.Start(); };
         Deactivated += (_, _) => clock.Stop();
-        Closed += (_, _) => clock.Stop();
+        Closed += (_, _) => { clock.Stop(); _viewModel.CancelAi(); aiClient.Dispose(); };
     }
 
     private void RunShortcut(object sender, KeyEventArgs e)

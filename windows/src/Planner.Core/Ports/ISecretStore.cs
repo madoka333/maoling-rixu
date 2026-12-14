@@ -5,7 +5,8 @@ namespace Planner.Core.Ports;
 public interface ISecretStore
 {
     bool HasSecret { get; }
-    string? Read();
-    void Write(string? secret);
+    bool CanUse(Uri endpoint);
+    string? Read(Uri endpoint);
+    void Write(Uri endpoint, string secret);
     void Clear();
 }

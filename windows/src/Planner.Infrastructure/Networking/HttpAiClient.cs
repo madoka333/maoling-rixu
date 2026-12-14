@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using Planner.Core.Ports;
+using Planner.Core.Services;
 
 namespace Planner.Infrastructure.Networking;
 
@@ -25,12 +26,11 @@ public sealed class HttpAiClient : IAiClient, IDisposable
 
     public async Task<AiResult> CompleteAsync(AiPrompt prompt, CancellationToken cancellationToken)
     {
-        var key = _secrets.Read();
-        if (string.IsNullOrWhiteSpace(key) || key.Any(c => c is '\r' or '\n')) return AiResult.Fail(AiFailure.NotConfigured, "missingKey");
-
-        Uri endpoint;
-        try { endpoint = BuildEndpoint(prompt.BaseUrl); }
-        catch (UriFormatException) { return AiResult.Fail(AiFailure.NotConfigured, "badUrl"); }
+        if (!AiEndpoint.TryResolve(prompt.BaseUrl, out var endpoint))
+            return AiResult.Fail(AiFailure.NotConfigured, "badUrl");
+        var key = _secrets.Read(endpoint);
+        if (string.IsNullOrWhiteSpace(key) || key.Any(char.IsControl))
+            return AiResult.Fail(AiFailure.NotConfigured, "missingKey");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
@@ -68,7 +68,7 @@ public sealed class HttpAiClient : IAiClient, IDisposable
             try { body = await ReadBoundedAsync(response, prompt.MaxResponseBytes, timeoutSource.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return AiResult.Fail(AiFailure.Cancelled); }
             catch (OperationCanceledException) { return AiResult.Fail(AiFailure.Timeout); }
-            catch (HttpRequestException) { return AiResult.Fail(AiFailure.Network); }
+            catch (Exception error) when (error is HttpRequestException or IOException) { return AiResult.Fail(AiFailure.Network); }
             catch (InvalidOperationException) { return AiResult.Fail(AiFailure.Oversize); }
 
             if (!response.IsSuccessStatusCode) return AiResult.Fail(AiFailure.ServerError, ((int)response.StatusCode).ToString());
@@ -86,23 +86,16 @@ public sealed class HttpAiClient : IAiClient, IDisposable
                     ? modelElement.GetString() ?? prompt.Model : prompt.Model;
                 return AiResult.Success(new AiCompletion(content, model));
             }
-            catch (KeyNotFoundException) { return AiResult.Fail(AiFailure.InvalidResponse, "shape"); }
+            catch (Exception error) when (error is KeyNotFoundException or InvalidOperationException)
+            {
+                return AiResult.Fail(AiFailure.InvalidResponse, "shape");
+            }
             catch (JsonException) { return AiResult.Fail(AiFailure.InvalidResponse, "badJson"); }
         }
     }
 
     /// <summary>baseUrl 既可以填 “…/v1” 也可以直接填完整的 “…/v1/chat/completions”。</summary>
-    public static Uri BuildEndpoint(string baseUrl)
-    {
-        var text = (baseUrl ?? string.Empty).Trim().TrimEnd('/');
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
-            || uri.Scheme != Uri.UriSchemeHttps || uri.Host.Length == 0
-            || uri.UserInfo.Length > 0 || uri.Query.Length > 0 || uri.Fragment.Length > 0
-            || text.Any(char.IsWhiteSpace) || text.Contains('\\'))
-            throw new UriFormatException("请填写不含账号、查询或片段的 HTTPS 地址");
-        if (!text.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)) text += "/chat/completions";
-        return new Uri(text, UriKind.Absolute);
-    }
+    public static Uri BuildEndpoint(string baseUrl) => AiEndpoint.Resolve(baseUrl);
 
     private static async Task<byte[]> ReadBoundedAsync(HttpResponseMessage response, int maxBytes, CancellationToken token)
     {
