@@ -4,7 +4,7 @@ using Planner.Core.Models;
 
 namespace Planner.Core.Services;
 
-public sealed record AiContextPlan(string Id, string Title, string Note, string? Date, string? Start, int? DurationMin, string Priority);
+public sealed record AiContextPlan(string Id, string Title, string Note, string? Date, string? Start, int? DurationMin, string Priority, bool FixedTime = false);
 
 /// <summary>AI 上下文的纳入规则。只发送“本次真正纳入规划”的计划：
 /// 今天发生的计划（含重复展开）与勾选了今天纳入的无规划计划。课表关闭时不发送课程。</summary>
@@ -34,13 +34,12 @@ public static class AiContext
 
         foreach (var plan in state.Plans)
         {
-            if (plan.Status == "done") continue;
+            if (PlanSchedule.IsDoneOn(plan, today)) continue;
             if (PlanSchedule.IsScheduled(plan))
             {
                 if (!PlanSchedule.OccursOn(plan, today)) continue;
-                if (PlanSchedule.IsDoneOn(plan, today)) continue;
                 included.Add(new AiContextPlan(plan.Id, plan.Title, Trim(plan.Note),
-                    today.ToString("yyyy-MM-dd"), plan.Start, plan.DurationMin, plan.Priority));
+                    today.ToString("yyyy-MM-dd"), plan.Start, plan.DurationMin, plan.Priority, plan.Repeat != "none"));
                 continue;
             }
 
@@ -48,29 +47,18 @@ public static class AiContext
             var includeToday = plan.AiPlanningDate is not null &&
                                StateValidator.TryParseDate(plan.AiPlanningDate, out var date) && date == today;
             if (includeToday)
-                included.Add(new AiContextPlan(plan.Id, plan.Title, Trim(plan.Note), null, null, null, plan.Priority));
+                included.Add(new AiContextPlan(plan.Id, plan.Title, Trim(plan.Note), null, null, PlanSchedule.DefaultDuration, plan.Priority));
             else
                 excludedUnscheduled++;
         }
 
         var courses = new List<string>();
-        if (state.Settings.TimetableEnabled && state.Term is not null &&
-            StateValidator.TryParseDate(state.Term.StartDate, out var termStart))
+        foreach (var course in TodayQuery.CoursesOn(today, state).Take(MaxCourses))
         {
-            var weekday = (int)today.DayOfWeek == 0 ? 7 : (int)today.DayOfWeek;
-            var week = (today.DayNumber - termStart.DayNumber) / 7 + 1;
-            if (week >= 1 && week <= state.Term.TotalWeeks)
-            {
-                foreach (var course in state.Courses
-                             .Where(c => c.Weekday == weekday && (c.Weeks.Count == 0 || c.Weeks.Contains(week)))
-                             .Take(MaxCourses))
-                {
-                    var when = course.TimeMode == "periods" && course.StartPeriod is not null
-                        ? "第" + course.StartPeriod + "-" + course.EndPeriod + "节"
-                        : course.Start ?? "待排";
-                    courses.Add(when + " " + course.Title + (course.Location.Length > 0 ? "@" + course.Location : string.Empty));
-                }
-            }
+            var slot = CourseScheduleResolver.Resolve(course, today, state.CourseSchedule);
+            var when = slot?.Start is { } start && slot.End is { } end ? $"{start:HH:mm}–{end:HH:mm}" :
+                course.StartPeriod is not null ? $"第{course.StartPeriod}-{course.EndPeriod}节" : "待排";
+            courses.Add(when + " " + course.Title);
         }
 
         return new Snapshot(today,
@@ -98,7 +86,7 @@ public static class AiContext
     public const string SystemPrompt =
         "你是日程裁决助手。只根据用户给出的计划，输出先做什么、按什么顺序、建议什么时间、哪些可以放下。" +
         "严格输出 JSON 对象：{\"verdict\":string,\"summary\":string,\"order\":[{\"id\":string,\"date\":\"yyyy-MM-dd\",\"start\":\"HH:mm\"}]}。" +
-        "order 里只能出现输入中存在的 id；不要编造计划，不要输出 JSON 之外的文字。";
+        "order 只填写需要调整且 fixedTime 为 false 的计划。保留已有时长，避开课程和固定计划。只用输入中的 id，只输出 JSON。";
 
     private static string WeekdayCn(DateOnly date) =>
         "周" + "一二三四五六日"[(int)date.DayOfWeek == 0 ? 6 : (int)date.DayOfWeek - 1];

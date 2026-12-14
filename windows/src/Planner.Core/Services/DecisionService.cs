@@ -10,7 +10,8 @@ public sealed record DecisionOutcome(AiFailure Failure, Decision? Decision, stri
     public bool Ok => Failure == AiFailure.None && Decision is not null;
 }
 
-public sealed record ApplyPreview(IReadOnlyList<DecisionChange> Changes, IReadOnlyList<string> Conflicts, int Skipped);
+public sealed record ApplyPreview(IReadOnlyList<DecisionChange> Changes, IReadOnlyList<string> Conflicts,
+    int Skipped, IReadOnlyList<string> Details);
 
 public sealed record ApplyOutcome(bool Ok, string? Detail, string? UndoToken, ApplyPreview? Preview);
 
@@ -95,40 +96,22 @@ public sealed class DecisionService
         return new DecisionOutcome(AiFailure.None, decision, null);
     }
 
-    /// <summary>应用裁决：只调整本次纳入的计划，冲突需显式允许。</summary>
-    public ApplyPreview Preview(Decision decision)
+    /// <summary>只预览，不修改用户数据。</summary>
+    public ApplyPreview Preview(Decision decision) => SchedulePreview.Build(_session.State, decision);
+
+    private sealed record PreviousSlot(string Id, string? Date, string? Start, int? DurationMin,
+        string? AiPlanningDate, long UpdatedAt);
+    private sealed record UndoEntry(string Token, string Version, string DecisionId, long? AppliedAt,
+        IReadOnlyList<PreviousSlot> Plans);
+    private UndoEntry? _undo;
+
+    public bool CanUndo(string? token) =>
+        _undo is { } undo && undo.Token == token && undo.Version == _session.Version;
+
+    public ApplyOutcome Apply(string decisionId, bool allowConflicts, string? expectedVersion = null)
     {
-        var state = _session.State;
-        var changes = new List<DecisionChange>();
-        var conflicts = new List<string>();
-        var skipped = 0;
-
-        foreach (var change in decision.Order)
-        {
-            var plan = state.Plans.FirstOrDefault(p => p.Id == change.Id);
-            if (plan is null || plan.Status == "done") { skipped++; continue; }
-            if (!StateValidator.TryParseDate(change.Date, out var targetDate)) { skipped++; continue; }
-            changes.Add(change);
-
-            // 与已有计划时间重叠（同一天、时段相交、非自身）。
-            if (!StateValidator.TryParseClock(change.Start, out var start) || plan.DurationMin is null) continue;
-            var end = start.AddMinutes(plan.DurationMin.Value);
-            foreach (var other in state.Plans)
-            {
-                if (other.Id == plan.Id || other.Status == "done" || !PlanSchedule.IsScheduled(other)) continue;
-                if (!PlanSchedule.OccursOn(other, targetDate)) continue;
-                if (!StateValidator.TryParseClock(other.Start, out var otherStart) || other.DurationMin is null) continue;
-                var otherEnd = otherStart.AddMinutes(other.DurationMin.Value);
-                if (start < otherEnd && otherStart < end)
-                    conflicts.Add(plan.Title + " 与 " + other.Title + " 在 " + change.Start + " 重叠");
-            }
-        }
-
-        return new ApplyPreview(changes, conflicts, skipped);
-    }
-
-    public ApplyOutcome Apply(string decisionId, bool allowConflicts)
-    {
+        if (expectedVersion is not null && expectedVersion != _session.Version)
+            return new ApplyOutcome(false, "apply.stale", null, null);
         var decision = _session.State.Decisions.FirstOrDefault(d => d.Id == decisionId);
         if (decision is null) return new ApplyOutcome(false, "decision.missing", null, null);
 
@@ -137,54 +120,51 @@ public sealed class DecisionService
         if (preview.Conflicts.Count > 0 && !allowConflicts)
             return new ApplyOutcome(false, "apply.conflicts", null, preview);
 
-        var before = preview.Changes
-            .Select(c =>
-            {
-                var plan = _session.State.Plans.First(p => p.Id == c.Id);
-                return new DecisionChange { Id = plan.Id, Date = plan.Date, Start = plan.Start };
-            })
-            .ToList();
-
+        var before = new List<PreviousSlot>();
+        var stamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var save = _session.Commit(state =>
         {
+            var plans = state.Plans.ToDictionary(p => p.Id);
             foreach (var change in preview.Changes)
             {
-                var plan = state.Plans.FirstOrDefault(p => p.Id == change.Id);
-                if (plan is null) continue;
+                var plan = plans[change.Id];
+                before.Add(new PreviousSlot(plan.Id, plan.Date, plan.Start, plan.DurationMin,
+                    plan.AiPlanningDate, plan.UpdatedAt));
                 plan.Date = change.Date;
                 plan.Start = change.Start;
-                plan.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                plan.DurationMin ??= PlanSchedule.DefaultDuration;
+                plan.AiPlanningDate = null;
+                plan.UpdatedAt = stamp;
             }
-            var record = state.Decisions.First(d => d.Id == decisionId);
-            record.AppliedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            state.Decisions.First(d => d.Id == decisionId).AppliedAt = stamp;
         });
-
         if (!save.Ok) return new ApplyOutcome(false, save.Detail ?? save.Status.ToString(), null, preview);
 
         var token = "undo_" + Guid.NewGuid().ToString("N");
-        PendingUndo[token] = before;
+        _undo = new UndoEntry(token, _session.Version, decisionId, decision.AppliedAt, before);
         return new ApplyOutcome(true, null, token, preview);
     }
 
-    private readonly Dictionary<string, List<DecisionChange>> PendingUndo = new(StringComparer.Ordinal);
-
-    /// <summary>撤回最近一次应用。撤回本身也是一次事务，失败不改变任何内容。</summary>
+    /// <summary>撤回最近一次成功的应用，保留之后由用户进行的修改。</summary>
     public ApplyOutcome Undo(string token)
     {
-        if (!PendingUndo.TryGetValue(token, out var before)) return new ApplyOutcome(false, "undo.expired", null, null);
+        if (_undo is not { } undo || !CanUndo(token))
+            return new ApplyOutcome(false, "undo.expired", null, null);
         var save = _session.Commit(state =>
         {
-            foreach (var change in before)
+            foreach (var old in undo.Plans)
             {
-                var plan = state.Plans.FirstOrDefault(p => p.Id == change.Id);
-                if (plan is null) continue;
-                plan.Date = change.Date;
-                plan.Start = change.Start;
-                plan.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var plan = state.Plans.First(p => p.Id == old.Id);
+                plan.Date = old.Date;
+                plan.Start = old.Start;
+                plan.DurationMin = old.DurationMin;
+                plan.AiPlanningDate = old.AiPlanningDate;
+                plan.UpdatedAt = old.UpdatedAt;
             }
+            state.Decisions.First(d => d.Id == undo.DecisionId).AppliedAt = undo.AppliedAt;
         });
         if (!save.Ok) return new ApplyOutcome(false, save.Detail ?? save.Status.ToString(), null, null);
-        PendingUndo.Remove(token);
+        _undo = null;
         return new ApplyOutcome(true, null, null, null);
     }
 
