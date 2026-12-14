@@ -770,3 +770,26 @@ body.sheet-open { overflow: hidden; }
   .ai-scope .send-destination small { font-size: 10.5px; }
   .ai-scope-choice { gap: 8px; }
 }
+
+.course-csv { overflow-wrap: anywhere; }
+.csv-rows, .csv-problems > div {
+  margin-top: 8px; max-height: min(32vh, 300px); overflow-y: auto; border-radius: 10px;
+  background: var(--paper); padding: 2px 12px;
+}
+.csv-row { padding: 9px 0; font-size: 12px; white-space: pre-wrap; }
+.csv-row + .csv-row { border-top: 1px solid var(--border-normal); }
+.csv-row small { color: var(--text-muted); font-size: 11px; }
+.csv-row strong { display: block; color: var(--text-primary); font-size: 14px; margin: 2px 0; }
+.csv-replace { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; font-size: 13px; }
+.csv-replace input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--stamp); }
+.csv-problems { margin: 8px 0; color: var(--warn); }
+.csv-problems summary { font-weight: 600; font-size: 13px; padding: 6px 0; cursor: pointer; }
+.csv-problems > div { max-height: 140px; }
+.course-csv p.crit { color: var(--crit); }
+.course-csv :is([tabindex], summary, input):focus-visible { outline: 2px solid var(--action-color); outline-offset: 2px; }
+
+@media (max-width: 360px) {
+  .course-csv .csv-row { padding: 6px 0; }
+  .csv-problems summary { padding-block: 4px; }
+  .course-csv .settings-actions { margin-top: 6px; }
+}

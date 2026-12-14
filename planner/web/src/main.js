@@ -1,3 +1,4 @@
+import { COURSE_FILE_BYTES } from './domain/course-csv.js';
 import { testTargetText } from './ui/ai-destination.js';
 import { saveBackup } from './ui/save-backup.js';
 import { enterRoute, parentRoute } from './ui/navigation.js';
@@ -16,7 +17,7 @@ import { readPlanValues, readPlanDraft, syncPlanForm, setPlanType, applyPlanShor
 import { readBackupFile } from './ui/backup-file.js';
 import { icon } from './ui/icons.js';
 import { trapDialogTab } from './ui/dialog-focus.js';
-import { createRixu, addDays, localDate, STORAGE_KEY, isDoneOn, parseCoursesCsv, parseCourseManual, parseWeeks, parsePeriodText, courseDraftIssue, DEFAULT_COURSE_SCHEDULE } from './index.js';
+import { createRixu, addDays, localDate, STORAGE_KEY, isDoneOn, previewCoursesCsv, csvSelection, parseCourseManual, parseWeeks, parsePeriodText, courseDraftIssue, DEFAULT_COURSE_SCHEDULE } from './index.js';
 import { deferClockDuringPress } from './ui/clock-interaction.js';
 import { LIST_BATCH, listLimit } from './ui/list-window.js';
 import { monthDay, weekday, dateCn } from './ui/format.js';
@@ -1601,7 +1602,7 @@ function refreshCourseSheetControls() {
     document.querySelectorAll('[data-action="' + action + '"]').forEach(el => { el.disabled = disabled; });
   };
   setAction('confirm-course-image', busy || dirty || !drafts.length || issues.some(Boolean));
-  setAction('confirm-course-import', dirty || !term || !sheet.coursePreview);
+  setAction('confirm-course-import', dirty || !term || !sheet.coursePreview || !csvSelection(sheet.coursePreview, sheet.courseReplace).allowed);
   setAction('add-course', dirty || !term);
   document.querySelectorAll('#course-file, #course-image').forEach(el => { el.disabled = dirty || !term; });
   const startButton = document.querySelector('[data-action="start-course-recognition"]');
@@ -1632,6 +1633,7 @@ function updateCourseTermDraft() {
   if (dirty) {
     if (courseRecogController) { try { courseRecogController.abort(); } catch (e) { /* noop */ } courseRecogController = null; }
     sheet.courseSeq = (sheet.courseSeq || 0) + 1;
+    sheet.courseFileSeq = (sheet.courseFileSeq || 0) + 1;
     sheet.courseBusy = false;
     sheet.courseDrafts = null;
     sheet.coursePreview = null;
@@ -1654,6 +1656,7 @@ async function startCourseRecognition() {
   sheet.courseSeq = seq;
   const controller = new AbortController();
   courseRecogController = controller;
+  const expected = app.courses.importVersion();
   sheet.courseBusy = true;
   sheet.courseError = null;
   sheet.courseDrafts = null;
@@ -1669,8 +1672,7 @@ async function startCourseRecognition() {
     sheet.courseWarnings = result.warnings || [];
     sheet.courseScheduleCandidate = result.scheduleCandidate || null;
     sheet.courseUnresolved = result.unresolvedItems || [];
-    sheet.courseBase = JSON.stringify(state.courses);
-    sheet.courseTermBase = JSON.stringify(state.term);
+    sheet.courseBase = expected;
   } catch (e) {
     if (ui.sheet === sheet && sheet.courseSeq === seq) sheet.courseError = errorMessage(e);
   } finally {
@@ -1748,8 +1750,8 @@ function confirmCourseImage() {
     renderSheet();
     return;
   }
-  if (ui.sheet.courseBase !== JSON.stringify(state.courses) || ui.sheet.courseTermBase !== JSON.stringify(state.term)) {
-    ui.sheet.courseError = '课程或学期已变化，请重新识别或核对';
+  if (ui.sheet.courseBase !== app.courses.importVersion()) {
+    ui.sheet.courseError = '课程、学期或作息已变化，请重新识别或核对';
     renderSheet();
     return;
   }
@@ -1758,9 +1760,9 @@ function confirmCourseImage() {
     const scheduleDraft = ui.sheet.courseScheduleDraft || null;
     const issues = drafts.map(d => courseDraftIssue(d, { totalWeeks: state.term?.totalWeeks || 0, schedule: scheduleDraft || state.courseSchedule }));
     if (issues.some(Boolean)) { ui.sheet.courseError = '还有未补全的识别行'; renderSheet(); return; }
-    const count = scheduleDraft ? app.courses.replaceWithSchedule(drafts, scheduleDraft) : app.courses.replace(drafts, { requirePersist: true });
+    const result = app.courses.importBatch(drafts, { expected: ui.sheet.courseBase, replaceAll: true, schedule: scheduleDraft });
     closeSheet();
-    toast('已导入 ' + count + ' 门课程');
+    toast('已导入 ' + result.value + ' 门课程', contentUndoAction(result.undo, '已恢复原课表与作息'), { persistent: true });
     render();
   } catch (e) {
     ui.sheet.courseError = errorMessage(e);
@@ -1781,34 +1783,44 @@ async function handleCourseFile(file) {
   const sheet = ui.sheet;
   const seq = (sheet.courseFileSeq || 0) + 1;
   sheet.courseFileSeq = seq;
-  const termSnapshot = JSON.stringify(state.term);
-  const scheduleSnapshot = JSON.stringify(state.courseSchedule);
+  const expected = app.courses.importVersion();
+  sheet.courseReplace = false;
   sheet.courseError = null;
   sheet.coursePreview = null;
   sheet.courseDrafts = null;
   sheet.courseFileName = file.name || '';
   renderSheet();
   try {
-    if (file.size > 200 * 1024) throw new Error('文件超过 200 KB');
+    if (file.size > COURSE_FILE_BYTES) throw new Error('文件超过 200 KB');
     const buffer = await file.arrayBuffer();
     if (ui.sheet !== sheet || sheet.courseFileSeq !== seq || sheet.courseView !== 'csv' || !timetableOn()) return;
-    if (JSON.stringify(state.term) !== termSnapshot || JSON.stringify(state.courseSchedule) !== scheduleSnapshot) return;
+    if (expected !== app.courses.importVersion()) throw new Error('课程、学期或作息已变化，请重新选择文件。');
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
-    catch { text = new TextDecoder('gbk').decode(buffer); }
+    catch {
+      try { text = new TextDecoder('gbk', { fatal: true }).decode(buffer); }
+      catch { throw new Error('无法读取文字，请将课表另存为 UTF-8 文件。'); }
+    }
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-    const drafts = parseCoursesCsv(text, { totalWeeks: courseTotalWeeks(), schedule: state.courseSchedule });
+    const preview = previewCoursesCsv(text, {
+      totalWeeks: courseTotalWeeks(), schedule: state.courseSchedule, existing: state.courses
+    });
     if (ui.sheet !== sheet || sheet.courseFileSeq !== seq || sheet.courseView !== 'csv' || !timetableOn()) return;
     sheet.courseFileName = file.name || '';
-    sheet.courseDrafts = drafts;
-    sheet.coursePreview = { count: drafts.length };
+    sheet.courseBase = expected;
+    sheet.coursePreview = preview;
   } catch (e) {
     if (ui.sheet !== sheet || sheet.courseFileSeq !== seq || sheet.courseView !== 'csv') return;
     sheet.courseDrafts = null;
     sheet.coursePreview = null;
     sheet.courseError = errorMessage(e);
   }
-  if (ui.sheet === sheet && sheet.courseFileSeq === seq && sheet.courseView === 'csv' && timetableOn()) renderSheet();
+  if (ui.sheet === sheet && sheet.courseFileSeq === seq && sheet.courseView === 'csv' && timetableOn()) {
+    renderSheet();
+    const result = OVERLAY.querySelector(sheet.coursePreview ? '.course-csv' : '.form-error.show');
+    result?.focus({ preventScroll: true });
+    result?.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function saveCourseTerm() {
@@ -1835,14 +1847,23 @@ function saveCourseTerm() {
 
 function confirmCourseImport() {
   if (!requireTimetableUi()) return;
-  if (ui.sheet?.type !== 'courses' || !ui.sheet.courseDrafts) return;
-  if (ui.sheet.courseTermDirty) { ui.sheet.courseError = '学期有未保存修改，先更新学期'; renderSheet(); return; }
+  const sheet = ui.sheet;
+  if (sheet?.type !== 'courses' || sheet.courseView !== 'csv' || !sheet.coursePreview) return;
+  if (sheet.courseTermDirty) { sheet.courseError = '学期有未保存修改，先更新学期'; renderSheet(); return; }
+  const choice = csvSelection(sheet.coursePreview, sheet.courseReplace);
+  if (!choice.allowed) return;
   try {
-    const count = app.courses.replace(ui.sheet.courseDrafts, { requirePersist: true });
+    const result = app.courses.importBatch(choice.drafts, { expected: sheet.courseBase, replaceAll: choice.replacing });
     closeSheet();
-    toast('已导入 ' + count + ' 门课程');
+    toast((choice.replacing ? '已替换为 ' : '已新增 ') + result.value + ' 门课程',
+      contentUndoAction(result.undo, '已恢复原课表'), { persistent: true });
     render();
-  } catch (e) { toast(errorMessage(e)); }
+  } catch (e) {
+    sheet.courseError = errorMessage(e);
+    if (e.code === 'STALE') sheet.coursePreview = null;
+    renderSheet();
+    toast(sheet.courseError);
+  }
 }
 
 function addCourse() {
@@ -1875,8 +1896,9 @@ function addCourse() {
 function deleteCourse(courseId) {
   if (!requireTimetableUi()) return;
   try {
-    const removed = app.courses.remove(courseId);
-    toast('课程已删除', async () => { app.courses.add([removed]); render(); renderSheet(); });
+    const result = app.courses.removeWithUndo(courseId);
+    if (ui.sheet?.courseView === 'csv') invalidateCourseImage(false);
+    toast('课程已删除', contentUndoAction(() => { result.undo(); if (ui.sheet?.type === 'courses') renderSheet(); }, '已恢复课程'));
     render();
     renderSheet();
   } catch (e) { toast(errorMessage(e)); }
@@ -1885,9 +1907,9 @@ function deleteCourse(courseId) {
 function clearCourses() {
   if (!requireTimetableUi()) return;
   try {
-    const before = app.courses.clear();
+    const result = app.courses.clearWithUndo();
     closeSheet();
-    toast('课表已清空', async () => { app.courses.restore(before); render(); });
+    toast('课表已清空', contentUndoAction(result.undo, '已恢复原课表'), { persistent: true });
     render();
   } catch (e) { toast(errorMessage(e)); }
 }
@@ -2068,7 +2090,16 @@ function onDocumentClick(event) {
       renderSheet();
       break;
     case 'use-default-schedule':
-      try { app.courses.setSchedule(DEFAULT_COURSE_SCHEDULE); ui.sheet.courseError = null; toast('已填入参考冬夏作息'); render(); renderSheet(); }
+      try {
+        const reviewed = ui.sheet.courseBase === app.courses.importVersion();
+        app.courses.setSchedule(DEFAULT_COURSE_SCHEDULE);
+        if (ui.sheet.courseView === 'csv') invalidateCourseImage(false);
+        else if (reviewed) ui.sheet.courseBase = app.courses.importVersion();
+        ui.sheet.courseError = null;
+        toast('已填入参考冬夏作息');
+        render();
+        renderSheet();
+      }
       catch (e) { ui.sheet.courseError = errorMessage(e); renderSheet(); }
       break;
     case 'start-course-recognition': startCourseRecognition(); break;
@@ -2460,6 +2491,11 @@ function onDocumentChange(event) {
   }
   if (target.id === 'backup-file') {
     void handleBackupFile(target.files && target.files[0]);
+    return;
+  }
+  if (target.id === 'replace-course-csv' && ui.sheet?.courseView === 'csv' && ui.sheet.coursePreview) {
+    ui.sheet.courseReplace = target.checked;
+    renderSheet();
     return;
   }
   if (target.id === 'course-file') {
