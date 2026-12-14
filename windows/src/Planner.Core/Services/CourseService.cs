@@ -1,4 +1,4 @@
-using System.Text;
+using System.Text.RegularExpressions;
 using Planner.Core.Models;
 
 namespace Planner.Core.Services;
@@ -91,7 +91,7 @@ public sealed class CourseService
             .ThenBy(c => c.Title, StringComparer.Ordinal)
             .ToList();
 
-    private Course ToCourse(CourseDraft draft, string id, long createdAt) => new()
+    internal static Course ToCourse(CourseDraft draft, string id, long createdAt) => new()
     {
         Id = id,
         Title = draft.Title.Trim(),
@@ -122,208 +122,53 @@ public sealed class CourseService
         return "第 " + string.Join("、", sorted) + " 周";
     }
 
-    /// <summary>解析教学周表达式：1-16、1-16单、3,5,7、全。</summary>
+    /// <summary>空白、全学期、连续区间、枚举和统一的单双周。非法片段不能扩大课程范围。</summary>
     public static IReadOnlyList<int> ParseWeeks(string spec, int totalWeeks)
     {
         if (totalWeeks is < 1 or > StateValidator.MaxWeeks) throw new ArgumentException("term.totalWeeks");
-        var text = (spec ?? string.Empty).Trim().ToLowerInvariant()
-            .Replace(" ", string.Empty).Replace("第", string.Empty).Replace("周", string.Empty);
-        var parity = "all";
-        if (text.Contains('单') || text.Contains("odd")) parity = "odd";
-        if (text.Contains('双') || text.Contains("even")) parity = "even";
-        text = text.Replace("单", string.Empty).Replace("双", string.Empty)
-            .Replace("odd", string.Empty).Replace("even", string.Empty)
-            .Replace("(", string.Empty).Replace(")", string.Empty)
-            .Replace("[", string.Empty).Replace("]", string.Empty);
-        text = text.Replace("（", string.Empty).Replace("）", string.Empty);
-
-        var numbers = new List<int>();
-        if (text.Length == 0 || text == "全" || text == "all")
+        var text = (spec ?? string.Empty).Trim().ToLowerInvariant().Replace('（', '(').Replace('）', ')');
+        if (text.Length > 512) throw new ArgumentException("course.weeks.invalid");
+        const string parity = @"(?:单周?|双周?|odd|even)";
+        var suffix = Regex.Match(text, $@"(?:\(\s*{parity}\s*\)|\[\s*{parity}\s*\]|{parity})$");
+        var label = suffix.Value;
+        if (suffix.Success) text = text[..suffix.Index].TrimEnd();
+        else
         {
-            for (var i = 1; i <= totalWeeks; i++) numbers.Add(i);
+            var prefix = Regex.Match(text, $"^{parity}");
+            if (prefix.Success) { label = prefix.Value; text = text[prefix.Length..].TrimStart(); }
+        }
+
+        var selected = new SortedSet<int>();
+        if (text is "" or "全" or "全周" or "全学期" or "all")
+        {
+            selected.UnionWith(Enumerable.Range(1, totalWeeks));
         }
         else
         {
-            foreach (var part in text.Split(new[] { ',', '，', '、' }, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var part in text.Split(',', '，', '、'))
             {
-                var range = part.Split(new[] { '-', '~', '—', '–', '至' }, StringSplitOptions.RemoveEmptyEntries);
-                if (range.Length == 2)
-                {
-                    if (!int.TryParse(range[0], out var from) || !int.TryParse(range[1], out var to)) throw new ArgumentException("course.weeks.invalid");
-                    if (from < 1 || to > totalWeeks || from > to) throw new ArgumentException("course.weeks.outOfTerm");
-                    for (var i = from; i <= to; i++) numbers.Add(i);
-                }
-                else if (range.Length == 1 && int.TryParse(range[0], out var single))
-                {
-                    if (single < 1 || single > totalWeeks) throw new ArgumentException("course.weeks.outOfTerm");
-                    numbers.Add(single);
-                }
-                else throw new ArgumentException("course.weeks.invalid");
+                var range = Regex.Match(part,
+                    @"^\s*第?\s*([0-9]{1,2})\s*周?(?:\s*[-~—–至]\s*第?\s*([0-9]{1,2})\s*周?)?\s*$");
+                if (!range.Success) throw new ArgumentException("course.weeks.invalid");
+                var from = int.Parse(range.Groups[1].Value);
+                var to = range.Groups[2].Success ? int.Parse(range.Groups[2].Value) : from;
+                if (from < 1 || to > totalWeeks || from > to) throw new ArgumentException("course.weeks.outOfTerm");
+                for (var i = from; i <= to; i++) selected.Add(i);
             }
         }
-
-        var filtered = numbers.Distinct().OrderBy(n => n)
-            .Where(n => parity switch { "odd" => n % 2 == 1, "even" => n % 2 == 0, _ => true })
-            .ToList();
-        if (filtered.Count == 0) throw new ArgumentException("course.weeks.empty");
-        return filtered;
+        if (label.Contains('单') || label.Contains("odd")) selected.RemoveWhere(n => n % 2 == 0);
+        if (label.Contains('双') || label.Contains("even")) selected.RemoveWhere(n => n % 2 != 0);
+        if (selected.Count == 0) throw new ArgumentException("course.weeks.empty");
+        return selected.ToList();
     }
 
-    /// <summary>解析 CSV（表头：课程/星期/开始/结束/时长/地点/周次/节次）。</summary>
+    public CourseCsvPreview PreviewCsv(string csv) => CourseCsvPreview.Parse(_session, csv);
+
     public CsvImportResult ImportCsv(string csv)
     {
-        var term = _session.State.Term;
-        if (term is null) return new CsvImportResult(Array.Empty<Course>(), Array.Empty<string>(), false, "courses.needTerm");
-        if (string.IsNullOrWhiteSpace(csv)) return new CsvImportResult(Array.Empty<Course>(), Array.Empty<string>(), false, "csv.empty");
-
-        var lines = csv.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')
-            .Where(l => l.Trim().Length > 0).ToList();
-        if (lines.Count < 2) return new CsvImportResult(Array.Empty<Course>(), Array.Empty<string>(), false, "csv.header");
-
-        var header = SplitCsvLine(lines[0]).Select(Normalize).ToList();
-        var index = new Dictionary<string, int>();
-        void Map(string key, params string[] names)
-        {
-            for (var i = 0; i < header.Count; i++)
-                if (names.Contains(header[i])) { index[key] = i; return; }
-        }
-        Map("title", "课程", "课程名", "名称", "title", "course", "name");
-        Map("location", "地点", "教室", "location", "room");
-        Map("weekday", "星期", "周几", "weekday", "day");
-        Map("start", "开始", "开始时间", "start");
-        Map("end", "结束", "结束时间", "end");
-        Map("duration", "时长", "分钟", "duration", "durationmin");
-        Map("weeks", "周次", "教学周", "周数", "weeks", "week");
-        Map("periods", "节次", "课程节次", "periods", "period");
-        if (!index.ContainsKey("title") || !index.ContainsKey("weekday"))
-            return new CsvImportResult(Array.Empty<Course>(), Array.Empty<string>(), false, "csv.header");
-
-        var imported = new List<Course>();
-        var warnings = new List<string>();
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        for (var line = 1; line < lines.Count; line++)
-        {
-            var cells = SplitCsvLine(lines[line]);
-            string Cell(string key) => index.TryGetValue(key, out var i) && i < cells.Count ? cells[i].Trim() : string.Empty;
-            var title = Cell("title");
-            if (title.Length == 0) continue;
-            var weekday = ParseWeekday(Cell("weekday"));
-            if (weekday is null) { warnings.Add("第 " + (line + 1) + " 行星期无法识别，已跳过"); continue; }
-
-            IReadOnlyList<int> weeks;
-            try { weeks = ParseWeeks(Cell("weeks"), term.TotalWeeks); }
-            catch (ArgumentException) { warnings.Add("第 " + (line + 1) + " 行周次无法识别，已按全学期处理"); weeks = Enumerable.Range(1, term.TotalWeeks).ToList(); }
-
-            var periods = Cell("periods");
-            var start = Cell("start");
-            var end = Cell("end");
-            var duration = Cell("duration");
-
-            string mode; int? startPeriod = null, endPeriod = null, durationMin = null;
-            string? startTime = null;
-            if (periods.Length > 0 && TryParsePeriods(periods, out var from, out var to))
-            {
-                mode = "periods"; startPeriod = from; endPeriod = to;
-            }
-            else if (start.Length > 0 && StateValidator.TryParseClock(start, out var from2))
-            {
-                mode = "fixed"; startTime = start;
-                if (end.Length > 0 && StateValidator.TryParseClock(end, out var to2))
-                    durationMin = (int)Math.Round((to2 - from2).TotalMinutes);
-                else if (int.TryParse(duration, out var mins)) durationMin = mins;
-                if (durationMin is null or < 5 or > 480) { durationMin = 95; warnings.Add("第 " + (line + 1) + " 行缺少可用时长，按 95 分钟处理"); }
-            }
-            else
-            {
-                mode = "unscheduled";
-            }
-
-            imported.Add(new Course
-            {
-                Id = "co_" + Guid.NewGuid().ToString("N"),
-                Title = title,
-                Location = Cell("location"),
-                Note = string.Empty,
-                TimeMode = mode,
-                Weekday = weekday,
-                Weeks = weeks.ToList(),
-                Start = startTime,
-                DurationMin = durationMin,
-                StartPeriod = startPeriod,
-                EndPeriod = endPeriod,
-                CreatedAt = now,
-                UpdatedAt = now
-            });
-        }
-
-        if (imported.Count == 0)
-            return new CsvImportResult(Array.Empty<Course>(), warnings, false, "csv.noRows");
-
-        var result = _session.Commit(state => state.Courses.AddRange(imported));
-        return result.Ok
-            ? new CsvImportResult(imported, warnings, true, null)
-            : new CsvImportResult(Array.Empty<Course>(), warnings, false, result.Detail ?? result.Status.ToString());
+        var preview = PreviewCsv(csv);
+        var result = preview.Apply();
+        return new CsvImportResult(result.Ok ? _session.State.Courses.TakeLast(preview.Rows.Count).ToList() : [],
+            preview.Warnings, result.Ok, result.Ok ? null : result.Detail ?? result.Status.ToString());
     }
-
-    private static int? ParseWeekday(string value)
-    {
-        var text = Normalize(value);
-        if (text.Length == 0) return null;
-        var map = new Dictionary<string, int>
-        {
-            ["周一"] = 1, ["星期二"] = 2, ["周三"] = 3, ["周四"] = 4, ["周五"] = 5, ["周六"] = 6, ["周日"] = 7,
-            ["周天"] = 7, ["星期一"] = 1, ["礼拜一"] = 1
-        };
-        // 兼容“周一/周一/一/1”等多种写法
-        for (var day = 1; day <= 7; day++)
-        {
-            var cn = "周" + "一二三四五六日"[day - 1];
-            var cn2 = "星期" + "一二三四五六日"[day - 1];
-            if (text == cn || text == cn2 || text == "周天" && day == 7) return day;
-            if (text == day.ToString()) return day;
-        }
-        if (text == "7" || text == "日") return 7;
-        if (text.Contains('一')) return 1;
-        if (text.Contains('二')) return 2;
-        if (text.Contains('三')) return 3;
-        if (text.Contains('四')) return 4;
-        if (text.Contains('五')) return 5;
-        if (text.Contains('六')) return 6;
-        if (text.Contains('日') || text.Contains('天')) return 7;
-        return null;
-    }
-
-    private static bool TryParsePeriods(string spec, out int from, out int to)
-    {
-        from = 0; to = 0;
-        var text = Normalize(spec).Replace("第", string.Empty).Replace("节", string.Empty);
-        var parts = text.Split(new[] { '-', '~', '—', '–', '至' }, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 1 && int.TryParse(parts[0], out var single)) { from = to = single; return single >= 1; }
-        if (parts.Length == 2 && int.TryParse(parts[0], out var a) && int.TryParse(parts[1], out var b) && a >= 1 && b >= a)
-        { from = a; to = b; return true; }
-        return false;
-    }
-
-    private static List<string> SplitCsvLine(string line)
-    {
-        var cells = new List<string>();
-        var current = new StringBuilder();
-        var quoted = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var ch = line[i];
-            if (ch == '"')
-            {
-                if (quoted && i + 1 < line.Length && line[i + 1] == '"') { current.Append('"'); i++; }
-                else quoted = !quoted;
-            }
-            else if (ch == ',' && !quoted) { cells.Add(current.ToString()); current.Clear(); }
-            else current.Append(ch);
-        }
-        cells.Add(current.ToString());
-        return cells;
-    }
-
-    private static string Normalize(string value) =>
-        (value ?? string.Empty).Trim().ToLowerInvariant().Replace(" ", string.Empty).Replace("：", ":");
 }
