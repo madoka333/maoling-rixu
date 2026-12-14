@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Planner.Core.Models;
 using Planner.Core.Services;
+using Planner.Windows.Common;
 
 namespace Planner.Windows.Views;
 
@@ -10,18 +11,22 @@ public partial class PlanEditorWindow : Window
 {
     private readonly Plan? _existing;
 
-    public PlanDraft? Result { get; private set; }
+    private readonly Func<PlanDraft, SaveResult> _save;
 
-    public PlanEditorWindow(Plan? existing)
+    public PlanEditorWindow(Plan? existing, Func<PlanDraft, SaveResult> save)
     {
         InitializeComponent();
         _existing = existing;
-        if (existing is null)
+        _save = save;
+        if (existing is null || !PlanSchedule.IsScheduled(existing))
         {
             var slot = NextSlot(DateTime.Now);
             DateBox.SelectedDate = slot.Date.ToDateTime(TimeOnly.MinValue);
             StartBox.Text = slot.Time.ToString("HH:mm");
             DurationBox.Text = PlanSchedule.DefaultDuration.ToString(CultureInfo.InvariantCulture);
+        }
+        if (existing is null)
+        {
             PriorityBox.SelectedIndex = 1;
             RepeatBox.SelectedIndex = 0;
             return;
@@ -40,7 +45,8 @@ public partial class PlanEditorWindow : Window
         }
         PriorityBox.SelectedIndex = existing.Priority switch { "high" => 0, "low" => 2, _ => 1 };
         RepeatBox.SelectedIndex = existing.Repeat switch { "daily" => 1, "weekly" => 2, _ => 0 };
-        RepeatDaysBox.Text = string.Join(",", existing.RepeatDays);
+        foreach (var check in WeekChecks)
+            check.IsChecked = existing.RepeatDays.Contains(Weekday(check));
         if (existing.RepeatEndDate is not null && StateValidator.TryParseDate(existing.RepeatEndDate, out var end))
             RepeatEndBox.SelectedDate = end.ToDateTime(TimeOnly.MinValue);
         UpdateVisibility();
@@ -48,7 +54,7 @@ public partial class PlanEditorWindow : Window
 
     private static (DateOnly Date, TimeOnly Time) NextSlot(DateTime now)
     {
-        var rounded = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0).AddMinutes(30 - now.Minute % 30 == 30 ? 0 : 30 - now.Minute % 30);
+        var rounded = now.Date.AddMinutes(now.Hour * 60 + now.Minute + (30 - now.Minute % 30) % 30);
         return (DateOnly.FromDateTime(rounded), TimeOnly.FromDateTime(rounded));
     }
 
@@ -59,11 +65,25 @@ public partial class PlanEditorWindow : Window
 
     private void Unscheduled_Changed(object sender, RoutedEventArgs e) => UpdateVisibility();
 
-    private void Repeat_Changed(object sender, SelectionChangedEventArgs e) => UpdateVisibility();
+    private IEnumerable<CheckBox> WeekChecks => WeeklyPanel.Children.OfType<CheckBox>();
+    private static int Weekday(CheckBox check) => int.Parse((string)check.Tag, CultureInfo.InvariantCulture);
+
+    private void Repeat_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateVisibility();
+        if (SelectedTag(RepeatBox) == "weekly" && !WeekChecks.Any(check => check.IsChecked == true))
+        {
+            var defaultDay = (int)(DateBox.SelectedDate ?? DateTime.Today).DayOfWeek;
+            foreach (var check in WeekChecks) check.IsChecked = Weekday(check) == defaultDay;
+        }
+    }
 
     private void UpdateVisibility()
     {
-        if (SchedulePanel is null || WeeklyPanel is null || RepeatBox is null) return;
+        if (SchedulePanel is null || WeeklyPanel is null || EndPanel is null || RepeatBox is null) return;
+        RepeatPanel.Visibility = Unscheduled ? Visibility.Collapsed : Visibility.Visible;
+        EndPanel.Visibility = !Unscheduled && SelectedTag(RepeatBox) is "daily" or "weekly"
+            ? Visibility.Visible : Visibility.Collapsed;
         SchedulePanel.Visibility = Unscheduled ? Visibility.Collapsed : Visibility.Visible;
         var weekly = !Unscheduled && SelectedTag(RepeatBox) == "weekly";
         WeeklyPanel.Visibility = weekly ? Visibility.Visible : Visibility.Collapsed;
@@ -73,11 +93,12 @@ public partial class PlanEditorWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        if (string.IsNullOrWhiteSpace(TitleBox.Text)) { Fail("请输入计划标题。"); TitleBox.Focus(); return; }
         string? date = null, start = null;
         int? duration = null;
         if (!Unscheduled)
         {
-            if (DateBox.SelectedDate is null) { Fail("请选择日期，或勾选无规划"); return; }
+            if (DateBox.SelectedDate is null) { Fail("请选择日期，或勾选暂不排时间"); return; }
             date = DateOnly.FromDateTime(DateBox.SelectedDate.Value).ToString("yyyy-MM-dd");
             start = StartBox.Text.Trim();
             if (!StateValidator.TryParseClock(start, out _)) { Fail("开始时间应为 HH:mm，例如 09:30"); return; }
@@ -88,30 +109,33 @@ public partial class PlanEditorWindow : Window
         }
 
         var repeat = Unscheduled ? "none" : SelectedTag(RepeatBox);
-        var days = new List<int>();
-        if (repeat == "weekly")
-        {
-            foreach (var part in RepeatDaysBox.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (!int.TryParse(part, out var day) || day is < 0 or > 6) { Fail("星期应为 0–6 的整数，用逗号分隔"); return; }
-                days.Add(day);
-            }
-            if (days.Count == 0) { Fail("每周重复至少要选一天"); return; }
-        }
+        var days = repeat == "weekly"
+            ? WeekChecks.Where(check => check.IsChecked == true).Select(Weekday).ToList()
+            : new List<int>();
+        if (repeat == "weekly" && days.Count == 0) { Fail("每周重复至少要选一天。"); return; }
 
         string? repeatEnd = null;
         if (repeat != "none" && RepeatEndBox.SelectedDate is not null)
             repeatEnd = DateOnly.FromDateTime(RepeatEndBox.SelectedDate.Value).ToString("yyyy-MM-dd");
 
-        Result = new PlanDraft(
+        var draft = new PlanDraft(
             TitleBox.Text,
             date, start, duration,
             SelectedTag(PriorityBox) is { Length: > 0 } priority ? priority : "medium",
             NoteBox.Text,
             repeat,
             days,
-            repeatEnd);
+            repeatEnd,
+            Unscheduled ? _existing?.AiPlanningDate : null);
+        var result = _save(draft);
+        if (!result.Ok) { Fail(SaveFeedback.Describe(result)); return; }
         DialogResult = true;
+    }
+
+    private void TitleChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ErrorText?.Text == "请输入计划标题。" && !string.IsNullOrWhiteSpace(TitleBox.Text))
+            ErrorText.Visibility = Visibility.Collapsed;
     }
 
     private void Fail(string message)

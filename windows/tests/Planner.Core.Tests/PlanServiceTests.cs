@@ -13,6 +13,41 @@ public class PlanServiceTests
     }
 
     [Fact]
+    public void WeeklyRangeMustIncludeOneOfTheSelectedDays()
+    {
+        var (svc, session) = Make();
+        var draft = new PlanDraft("周五练习", "2026-10-26", "17:30", 40,
+            Repeat: "weekly", RepeatDays: [5], RepeatEndDate: "2026-10-29");
+        Assert.Equal("plan.repeat.noOccurrence", svc.Create(draft).Detail);
+        Assert.Empty(session.State.Plans);
+        Assert.True(svc.Create(draft with { RepeatEndDate = "2026-10-30" }).Ok);
+        Assert.True(PlanSchedule.OccursOn(Assert.Single(session.State.Plans), new DateOnly(2026, 10, 30)));
+    }
+
+    [Fact]
+    public void DailyRepeatEndIsInclusiveAndInvalidEditsDoNotChangeData()
+    {
+        var (svc, session) = Make();
+        var draft = new PlanDraft("读书", "2026-10-26", "09:30", 20, Repeat: "daily", RepeatEndDate: "2026-10-28");
+        Assert.True(svc.Create(draft).Ok);
+        var plan = Assert.Single(session.State.Plans);
+        var version = session.Version;
+        Assert.Equal("plan.repeatEnd.beforeStart", svc.Update(plan.Id, draft with { RepeatEndDate = "2026-10-25" }).Detail);
+        Assert.Equal(version, session.Version);
+        Assert.True(PlanSchedule.OccursOn(plan, new DateOnly(2026, 10, 28)));
+        Assert.False(PlanSchedule.OccursOn(plan, new DateOnly(2026, 10, 29)));
+    }
+
+    [Fact]
+    public void SundayUsesZeroAndCanBeTheOnlyOccurrence()
+    {
+        var (svc, session) = Make();
+        Assert.True(svc.Create(new PlanDraft("周末", "2026-11-01", "10:00", 20,
+            Repeat: "weekly", RepeatDays: [0], RepeatEndDate: "2026-11-01")).Ok);
+        Assert.Equal(0, Assert.Single(Assert.Single(session.State.Plans).RepeatDays));
+    }
+
+    [Fact]
     public void Create_AddsUnscheduledPlan()
     {
         var (svc, session) = Make();

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Input;
 using Planner.Core.Models;
 using Planner.Core.Services;
 using Planner.Infrastructure.Networking;
@@ -38,6 +39,24 @@ public partial class MainWindow : Window
         Activated += (_, _) => { _viewModel.RefreshClock(); clock.Start(); };
         Deactivated += (_, _) => clock.Stop();
         Closed += (_, _) => clock.Stop();
+    }
+
+    private void RunShortcut(object sender, KeyEventArgs e)
+    {
+        if (_viewModel is null || e.IsRepeat) return;
+        var command = (Keyboard.Modifiers, e.Key) switch
+        {
+            (ModifierKeys.Control, Key.N) => _viewModel.NewPlanCommand,
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.N) => _viewModel.NewMemoCommand,
+            (ModifierKeys.Control, Key.D1) => _viewModel.GoTodayCommand,
+            (ModifierKeys.Control, Key.D2) => _viewModel.GoPlansCommand,
+            (ModifierKeys.Control, Key.D3) => _viewModel.GoMemosCommand,
+            (ModifierKeys.None, Key.F5) => _viewModel.RefreshCommand,
+            _ => null
+        };
+        if (command is null || !command.CanExecute(null)) return;
+        e.Handled = true;
+        command.Execute(null);
     }
 
     /// <summary>读取状态。主文件不可信时停在恢复提示，不进入工作界面、不自动覆盖。</summary>
