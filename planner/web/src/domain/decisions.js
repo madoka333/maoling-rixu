@@ -11,9 +11,9 @@ export function createDecisions(store, clock = Date.now) {
   const hash = s => contextHash(s, new Date(clock()));
   function preview(decisionId, state = store.getState()) {
     const d = state.decisions.find(d => d.id === decisionId);
-    assert(d, '裁决已不存在', 'NOT_FOUND');
-    assert(d.appliedAt == null, '该裁决已应用，请重新裁决', 'ALREADY_APPLIED');
-    assert(d.contextHash === hash(state), '计划或备忘已变化，请重新裁决', 'STALE');
+    assert(d, '建议已不存在', 'NOT_FOUND');
+    assert(d.appliedAt == null, '该建议已应用，请重新生成建议', 'ALREADY_APPLIED');
+    assert(d.contextHash === hash(state), '计划或备忘已变化，请重新生成建议', 'STALE');
     const { result, rejected } = normalizeResult(d.result, state.plans, clock());
     const changes = result.order.flatMap(item => {
       const p = state.plans.find(p => p.id === item.plan_id);
@@ -35,7 +35,7 @@ export function createDecisions(store, clock = Date.now) {
     isStale: d => d.contextHash !== hash(store.getState()),
     save({ result, contextHash: inputHash, model }) {
       const state = store.getState();
-      assert(inputHash === hash(state), '请求期间计划或备忘发生变化，请重新裁决', 'STALE');
+      assert(inputHash === hash(state), '请求期间计划或备忘发生变化，请重新生成建议', 'STALE');
       const parsed = normalizeResult(result, state.plans, clock());
       const decisionId = id('de');
       store.update(s => {
@@ -87,7 +87,7 @@ export function createDecisions(store, clock = Date.now) {
       assert(u, '撤回记录已失效（重启后不可用）', 'UNDO_EXPIRED');
       store.update(s => {
         const decision = s.decisions.find(d => d.id === u.decisionId);
-        assert(decision?.appliedAt === u.appliedAt, '裁决记录已变化，不能撤回', 'UNDO_CONFLICT');
+        assert(decision?.appliedAt === u.appliedAt, '建议记录已变化，不能撤回', 'UNDO_CONFLICT');
         for (const p of u.after)
           assert(JSON.stringify(s.plans.find(row => row.id === p.id)) === JSON.stringify(p),
             '相关计划已被编辑，撤回会覆盖新修改', 'UNDO_CONFLICT');

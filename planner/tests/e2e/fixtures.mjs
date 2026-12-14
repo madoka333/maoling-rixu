@@ -65,7 +65,7 @@ export function buildSeed({ theme = 'light', withData = true, provider = false, 
   state.memos = [
     memo('lab-time', '周五前确认实验室时间', true, 1),
     memo('report-note', '报告要写清楚 baseline 与消融，不要只报最好结果。', true, 3),
-    memo('idea', '把「猫铃日序」的 AI 裁决做成一份可执行的纸面结果，而不是聊天。', false, 6),
+    memo('idea', '沿河散步时顺路把书还到图书馆。', false, 6),
     memo('shopping', '周末补充咖啡豆和打印纸。', false, 26)
   ];
   return state;

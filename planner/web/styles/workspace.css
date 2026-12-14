@@ -59,7 +59,7 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 
 /* Surfaces */
 .next-card, .course-strip, .ai-strip, .plan-group, .memo-card, .settings-block,
-.panel, .pinned-memo, .stat-strip, .segmented, .empty, .dossier, .ai-privacy,
+.panel, .pinned-memo, .stat-strip, .segmented, .empty, .dossier,
 .context-strip, .ai-error, .history-list, .sheet, .course-term, .course-image-row,
 .course-image-card, .sheet-choice .choice-card, .confirm-item, .repeat-panel {
   position: relative; border: 1px solid var(--panel-edge); border-radius: var(--radius);
@@ -258,19 +258,13 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 .section-note { color: var(--text-muted); font-size: 11px; }
 
 /* AI */
-.ai-privacy { margin-top: 12px; padding: 13px 15px; border-radius: 16px; }
-.ai-privacy .mono { color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; }
-.ai-privacy p { margin-top: 4px; color: var(--text-secondary); font-size: 11px; line-height: 1.65; }
-.ai-privacy.compact { display: flex; align-items: baseline; gap: 8px; border: 0; background: transparent; box-shadow: none; padding: 8px 0 0; }
 .ai-browse-note { margin-top: 12px; padding: 11px 13px; border-left: 2px solid var(--action-color); border-radius: 0 12px 12px 0; background: var(--surface); color: var(--text-secondary); }
 .ai-browse-note .mono { color: var(--action-color); font-family: var(--font-mono); font-size: 11px; }
 .ai-browse-note p { margin-top: 4px; font-size: 11px; line-height: 1.6; }
 .context-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 9px; border-radius: 14px; }
 .context-strip .chip { min-height: 30px; padding: 5px 9px; border-radius: 9px; background: var(--surface-2); border-color: transparent; font-size: 11px; }
-.generate-box { margin-top: 16px; }
 .generate-actions { width: 100%; }
 .generate-actions .btn-primary { width: 100%; min-height: 52px; border-radius: 14px; }
-.generate-note { margin-top: 8px; color: var(--text-muted); font-size: 10px; line-height: 1.6; }
 .ai-loading-card { margin-top: 16px; padding: 18px; border-radius: 16px; }
 .ai-loading-card h3 { font-size: 18px; }
 .ai-loading-card p { margin-top: 5px; color: var(--text-muted); font-size: 11px; }
