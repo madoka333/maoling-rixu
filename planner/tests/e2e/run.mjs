@@ -2203,6 +2203,63 @@ await test('clock: saving across minute refreshes main once', async () => {
   }, { clock: new Date(2026, 9, 28, 23, 58, 30) });
 });
 
+await test('today flow: Android back dismisses a sheet before returning to the actual entry point', async () => {
+  const seed = buildSeed({ withData: false });
+  await withPage(seed, async page => {
+    const back = async route => {
+      assert.equal(await page.evaluate(() => window.RixuBridge.back()), true);
+      await page.waitForSelector('main[data-route="' + route + '"]');
+    };
+    await page.locator('.home-settings:visible').click();
+    await page.locator('[data-action="export-data"]').click();
+    await page.waitForSelector('.sheet');
+    await back('settings');
+    await waitSheetGone(page);
+    await back('today');
+    await page.locator('.home-tools [href="#/ledger"]').click();
+    await page.waitForSelector('main[data-route="ledger"]');
+    await back('today');
+    await page.locator('.bottom-nav [href="#/memos"]').click();
+    await page.waitForSelector('main[data-route="memos"]');
+    await page.locator('[aria-label="更多功能"]:visible').click();
+    await page.locator('.tool-row[href="#/settings"]').click();
+    await page.waitForSelector('main[data-route="settings"]');
+    await back('more');
+    await back('memos');
+    await back('today');
+    assert.equal(await page.evaluate(() => window.RixuBridge.back()), false);
+  }, { width: 320, height: 600 });
+});
+
+await test('today flow: a direct More link cannot loop on Android back', async () => {
+  await withPage(buildSeed({ withData: false }), async page => {
+    assert.equal(await page.evaluate(() => window.RixuBridge.back()), true);
+    await page.waitForSelector('main[data-route="today"]');
+    assert.equal(await page.evaluate(() => window.RixuBridge.back()), false);
+  }, { route: 'more' });
+});
+
+await test('today flow: cross-midnight repeat completes only the visible occurrence and undo restores it', async () => {
+  const seed = buildSeed({ withData: true });
+  seed.plans = [{ ...seed.plans[0], id: 'pl_overnight', title: '夜间阅读', date: '2026-10-26',
+    start: '23:30', durationMin: 60, status: 'todo', repeat: 'daily', repeatDays: [], repeatEndDate: null, lastDoneDate: null }];
+  await withPage(seed, async page => {
+    const previous = '.tl-check[data-date="2026-10-27"]';
+    const today = '.tl-check[data-date="2026-10-28"]';
+    assert.equal(await page.locator('.tl-check').count(), 2);
+    await page.locator('.next-card .complete-btn').click();
+    assert.deepEqual((await state(page)).plans[0].occurrenceDoneDates, ['2026-10-27']);
+    assert.ok(await page.locator(previous + '.done').isVisible());
+    assert.equal(await page.locator(today + '.done').count(), 0);
+    await page.locator('.toast-undo').click();
+    await page.waitForSelector(previous + ':not(.done)');
+    assert.deepEqual((await state(page)).plans[0].occurrenceDoneDates, []);
+    await page.locator(today).click();
+    assert.deepEqual((await state(page)).plans[0].occurrenceDoneDates, ['2026-10-28']);
+    assert.ok(await page.locator(previous + ':not(.done)').isVisible());
+  }, { clock: new Date(2026, 9, 28, 0, 5), width: 390 });
+});
+
 await test('today timeline: paging preserves shell, actions and day boundaries', async () => {
   const clock = new Date(2026, 9, 28, 12, 0, 30);
   const seed = buildSeed({ withData: true });
@@ -2211,7 +2268,7 @@ await test('today timeline: paging preserves shell, actions and day boundaries',
   await withPage(seed, async page => {
     assert.equal(await page.locator('.tl-row').count(), 50);
     assert.match(await page.locator('[data-timeline-count]').innerText(), /50 \/ 125/);
-    assert.match(await page.locator('main').innerText(), /125 项待办/);
+    assert.match(await page.locator('main').innerText(), /今天还剩 125 件/);
     assert.match(await page.locator('.next-card').innerText(), /时间线 124/);
     assert.equal(await page.locator('#today-timeline .now-row').count(), 0);
     await page.evaluate(() => { window.__timelineNodes = [document.querySelector('main'), document.querySelector('.now-clock'), document.querySelector('.next-card')]; });
@@ -2225,6 +2282,7 @@ await test('today timeline: paging preserves shell, actions and day boundaries',
     await page.locator('.tl-row', { hasText: '时间线 100' }).locator('[data-action="toggle-plan"]').click();
     await confirmPlanIfAsked(page);
     assert.equal((await state(page)).plans.find(p => p.id === 'pl_timeline_100').status, 'done');
+    assert.match(await page.locator('main').innerText(), /今天还剩 124 件/);
     await page.clock.setSystemTime(new Date(2026, 9, 28, 12, 1));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await page.locator('.tl-row').count(), 125);
@@ -2232,6 +2290,7 @@ await test('today timeline: paging preserves shell, actions and day boundaries',
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await page.locator('.tl-row').count(), 50);
     assert.match(await page.locator('[data-timeline-count]').innerText(), /50 \/ 70/);
+    assert.match(await page.locator('main').innerText(), /今天还剩 70 件/);
     assert.equal(await page.locator('#today-timeline [data-action="more-rows"]').count(), 1);
     assert.match(await page.locator('.tl-row').first().innerText(), /次日计划/);
   }, { clock });

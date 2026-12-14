@@ -11,8 +11,8 @@ export function renderMemos(ctx) {
   const all = state.memos;
   const pinned = all.filter(m => m.pinned).length;
   const header = pageHead({
-    title: '随手记下，回头再看。',
-    lede: all.length ? all.length + ' 条备忘 · ' + pinned + ' 条置顶。写给未来的自己，也让 AI 多一个判断依据。' : '猫铃日序还空着。记一条，别让它只留在脑子里。',
+    title: '随手记',
+    lede: all.length ? all.length + ' 条备忘 · ' + pinned + ' 条置顶' : '记下一个想法，重要的内容可以置顶。',
     actions: btn('新建', { action: 'new-memo', variant: 'primary', size: 'sm', iconName: 'plus' })
   });
   const search = '<div class="memo-search">' + icon('search', 17, 'search-icon') +
