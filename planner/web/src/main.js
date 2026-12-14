@@ -1,9 +1,9 @@
-import { renderObjectives, renderObjectiveSheet, objectiveSummary, goalTabs, amount } from './screens/objectives.js';
+import { renderObjectives, renderObjectiveSheet, goalTabs, amount } from './screens/objectives.js';
 import { createObjectiveController } from './ui/objective-controller.js';
 import { effortContext } from './domain/objectives.js';
 import { renderPlanCompletion } from './screens/plan-completion.js';
 import { createDraftCache } from './ui/drafts.js';
-import { renderRewards, renderRoutines, renderSteps, renderStats, lifeSummary, points } from './screens/life.js';
+import { renderRewards, renderRoutines, renderSteps, renderStats, points } from './screens/life.js';
 import { currentReward, rewardTotal } from './domain/rewards.js';
 import { id as makeLifeId } from './core/id.js';
 import { createLifeController } from './ui/life-controller.js';
@@ -22,7 +22,6 @@ import { renderLedger, renderLedgerSheet } from './screens/ledger.js';
 import { parseLedgerAmount } from './domain/ledger.js';
 import { validDate } from './core/date.js';
 import { renderImportantDays, renderImportantDaySheet } from './screens/important-days.js';
-import { importantDayCountdown } from './domain/important-days.js';
 import { createPlanReminderController, showPlanReminderDialog } from './ui/reminders.js';
 import { renderPlans, renderPlanResults, renderPlanSheet, planConflictMessage } from './screens/plans.js';
 import { renderMemos, renderMemoSheet, renderMemoResults } from './screens/memos.js';
@@ -300,8 +299,7 @@ function render(options = {}) {
   // 外壳（侧栏/顶栏/底栏）是带实时玻璃的 fixed 层：内容没变就不重建，只换 <main>。
   const head = sideRail(context) + topbar(context);
   const foot = bottomNav(ui.route);
-  const dayPreview = ui.route === 'today' && state.importantDays.length ? '<a class="unscheduled-strip" href="#/important-days"><span>重要日</span><span>' + state.importantDays.slice().map(day => ({ day, c: importantDayCountdown(day, context.now) })).sort((a, b) => Math.abs(a.c.days ?? Infinity) - Math.abs(b.c.days ?? Infinity)).slice(0, 2).map(({ day, c }) => esc(day.title + ' · ' + c.label)).join(' / ') + '</span></a>' : '';
-  const body = storageBanner() + dayPreview + (ui.route === 'today' ? objectiveSummary(state) + lifeSummary(state, context.now) : '') + screen;
+  const body = storageBanner() + screen;
   const main = ROOT.querySelector(':scope > main');
   if (main && head === shellCache.head && foot === shellCache.foot) {
     main.dataset.route = ui.route;
