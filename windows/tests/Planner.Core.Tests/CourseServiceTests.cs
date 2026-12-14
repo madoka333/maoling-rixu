@@ -71,6 +71,18 @@ public class CourseServiceTests
         Assert.Equal(expected, CourseService.ParseWeeks(spec, 20).Count);
     }
 
+    [Theory]
+    [InlineData("1-16单", "第 1–15 周（单周）")]
+    [InlineData("2-16双", "第 2–16 周（双周）")]
+    [InlineData("1-16", "第 1–16 周")]
+    [InlineData("1,2,4,5,7,8,10,12", "第 1、2、4、5、7、8、10、12 周")]
+    public void WeekLabelShowsOnlySelectedWeeks(string spec, string expected)
+    {
+        var weeks = CourseService.ParseWeeks(spec, 20);
+        Assert.Equal(expected, CourseService.WeekLabel(weeks.Reverse()));
+        Assert.Equal("全学期", CourseService.WeekLabel([]));
+    }
+
     [Fact]
     public void ParseWeeks_RejectsOutOfTerm()
     {

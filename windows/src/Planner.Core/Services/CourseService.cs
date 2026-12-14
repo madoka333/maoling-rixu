@@ -108,6 +108,20 @@ public sealed class CourseService
         UpdatedAt = createdAt
     };
 
+    /// <summary>只有连续周或完整的单双周序列才压缩显示，避免把隔周课程误读成每周。</summary>
+    public static string WeekLabel(IEnumerable<int> weeks)
+    {
+        var sorted = weeks.Distinct().Order().ToArray();
+        if (sorted.Length == 0) return "全学期";
+        if (sorted.Length >= 3)
+        {
+            if (sorted[^1] - sorted[0] == sorted.Length - 1) return $"第 {sorted[0]}–{sorted[^1]} 周";
+            if (sorted.Select((week, i) => week - 2 * i).All(n => n == sorted[0]))
+                return $"第 {sorted[0]}–{sorted[^1]} 周（{(sorted[0] % 2 == 1 ? "单周" : "双周")}）";
+        }
+        return "第 " + string.Join("、", sorted) + " 周";
+    }
+
     /// <summary>解析教学周表达式：1-16、1-16单、3,5,7、全。</summary>
     public static IReadOnlyList<int> ParseWeeks(string spec, int totalWeeks)
     {
