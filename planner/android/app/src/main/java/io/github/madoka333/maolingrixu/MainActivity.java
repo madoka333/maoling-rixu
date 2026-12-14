@@ -190,6 +190,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == BackupDocuments.REQUEST_CODE) {
+            if (aiBridge != null) aiBridge.onBackupResult(resultCode, data);
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST) {
             if (fileChooserCallback != null) {
                 fileChooserCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));

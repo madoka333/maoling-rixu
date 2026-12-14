@@ -119,7 +119,7 @@ try {
   await page.locator('[name=rewardId]').selectOption('all');
   assert.match(await page.locator('.life-stats-hero').innerText(), /34\.5/);
   console.log('PASS exact per-item history, achievement lock/celebration/archive, next zero and net statistics');
-  await page.goto(base + '/#/settings'); await page.getByText('关于 · 离线第三方许可', { exact: true }).click();
+  await page.goto(base + '/#/settings'); await page.getByText('离线第三方许可', { exact: true }).click();
   assert.match(await page.locator('main').innerText(), /Feather/);
   await page.locator('[data-action=export-before-upgrade]').click();
   const legacy = JSON.parse(await page.locator('#export-json').inputValue());
