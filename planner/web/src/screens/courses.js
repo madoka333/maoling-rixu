@@ -1,6 +1,6 @@
 import { renderDestination } from '../ui/ai-destination.js';
 import { localDate, addDays, startMs, endMs, DEFAULT_COURSE_SCHEDULE } from '../index.js';
-import { coursesForDate, weekNumberForDate, weeksLabel, dayLabel, courseDraftIssue } from '../domain/courses.js';
+import { coursesForDate, weekNumberForDate, weeksLabel, dayLabel, courseDraftIssue, csvSelection } from '../domain/courses.js';
 import { periodsLabel } from '../domain/course-schedule.js';
 import { isTimetableEnabled } from '../domain/timetable-policy.js';
 import { sheet, btn, esc, segmented } from '../ui/components.js';
@@ -104,6 +104,39 @@ function scheduleDiffHtml(current, candidate) {
   }).join('') + '</div></div>';
 }
 
+function renderCsvPreview(sheetState, dirty) {
+  const review = sheetState.coursePreview;
+  if (!review) return '';
+  const choice = csvSelection(review, sheetState.courseReplace);
+  const { rows, issues, duplicates, notices, originalCount } = review;
+  const matched = rows.filter(r => r.exists).length;
+  const summary = choice.replacing ? '用 ' + choice.drafts.length + ' 门课程替换原来的 ' + originalCount + ' 门'
+    : '新增 ' + choice.drafts.length + ' 门 · 保留原有 ' + originalCount + ' 门';
+  const rowHtml = rows.map(({ line, course: c, exists }) => {
+    const when = c.timeMode === 'fixed' ? c.start + ' · ' + c.durationMin + ' 分钟' : periodsLabel(c.periods);
+    return '<div class="csv-row"><small>第 ' + line + ' 行' + (!choice.replacing && exists ? ' · 已有' : '') + '</small>' +
+      '<strong>' + esc(c.title) + '</strong><div>' + esc([dayLabel(c.weekday), when, weeksLabel(c.weeks)].join(' · ')) + '</div>' +
+      (c.location || c.note ? '<div>' + esc([c.location, c.note].filter(Boolean).join(' · ')) + '</div>' : '') + '</div>';
+  }).join('');
+  return '<section class="import-preview course-csv" tabindex="-1" aria-label="课表预览">' +
+    '<h3 aria-live="polite">' + summary + '</h3>' +
+    (duplicates ? '<p>文件内有 ' + duplicates + ' 行重复，已合并。</p>' : '') +
+    (matched && !choice.replacing ? '<p>' + matched + ' 门课程已存在，不重复新增。</p>' : '') +
+    notices.map(note => '<p>' + esc(note) + '</p>').join('') +
+    (issues.length ? '<details open class="csv-problems"><summary>跳过 ' + issues.length + ' 行，请核对</summary>' +
+      '<div tabindex="0">' + issues.map(text => '<p>' + esc(text) + '</p>').join('') + '</div>' +
+      (originalCount ? '<p>文件有错误，仅可追加有效课程。</p>' : '') + '</details>' : '') +
+    (rowHtml ? '<div class="csv-rows" tabindex="0" aria-label="文件中的有效课程">' + rowHtml + '</div>' : '') +
+    (choice.canReplace ? '<label class="csv-replace"><input type="checkbox" id="replace-course-csv"' +
+      (choice.replacing ? ' checked' : '') + '><span>替换原有 ' + originalCount + ' 门课程</span></label>' : '') +
+    (choice.total > 200 ? '<p class="crit">导入后超过 200 门，请减少课程后再试。</p>'
+      : choice.replacing ? '<p class="crit">原课表将被移除，未在文件里的课程也会删除。</p>'
+        : choice.drafts.length ? '<p>确认后共有 ' + choice.total + ' 门。下次修改前可从提示中撤回。</p>' : '') +
+    '<div class="settings-actions">' + btn(!choice.drafts.length ? '暂无可新增的课程'
+      : (choice.replacing ? '确认替换为 ' : '确认新增 ') + choice.drafts.length + ' 门',
+      { action: 'confirm-course-import', variant: choice.replacing ? 'danger' : 'primary', disabled: dirty || !choice.allowed }) + '</div></section>';
+}
+
 export function renderCoursesSheet(ctx) {
   const { state, ui, now } = ctx;
   const sheetState = ui.sheet || {};
@@ -113,7 +146,7 @@ export function renderCoursesSheet(ctx) {
   const termDraft = sheetState.courseTermDraft || { startDate: start, totalWeeks: total };
   const dirty = Boolean(sheetState.courseTermDirty);
   const view = sheetState.courseView || 'csv';
-  const err = sheetState.courseError ? '<div class="form-error show">' + esc(sheetState.courseError) + '</div>' : '<div class="form-error"></div>';
+  const err = sheetState.courseError ? '<div class="form-error show" role="alert" tabindex="-1">' + esc(sheetState.courseError) + '</div>' : '<div class="form-error"></div>';
   const termHtml = '<div class="course-term"><div class="course-term-head"><strong>学期</strong><span>第 1 周从周一开始</span></div>' +
     '<div class="course-term-grid"><label class="field"><span class="field-label">第 1 周周一</span>' +
     '<input class="input" id="course-term-start" type="date" value="' + esc(termDraft.startDate || '') + '"></label>' +
@@ -126,14 +159,12 @@ export function renderCoursesSheet(ctx) {
   const tabs = segmented('课表导入方式', [{ key: 'csv', label: 'CSV 文件' }, { key: 'manual', label: '手动添加' }, { key: 'image', label: '图片识别' }], view, 'course-view');
   let body;
   if (view === 'csv') {
-    const preview = sheetState.coursePreview;
-    body = '<p class="confirm-copy">选择从教务系统或 Excel 导出的 CSV/TSV。第一行是表头：课程、星期、开始、结束、地点、周次。周次支持 1-16、1-16单周、1,3,5。</p>' +
+    body = '<p class="confirm-copy">CSV 或 TSV 文件最多 200 KB。表头示例为「课程,星期,开始,结束,地点,周次」。周次可填 1-16 或 1-16单周。含英文逗号的内容请用双引号包住。</p>' +
       (term ? '' : '<div class="form-error show">先保存学期，才能导入课程。</div>') +
       '<label class="course-file-label"><span class="btn btn-ghost">' + icon('upload', 16) + '<span>选择 CSV 文件</span></span>' +
       '<input id="course-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,application/vnd.ms-excel"' + (term && !dirty ? '' : ' disabled') + '></label>' +
       (sheetState.courseFileName ? '<p class="course-file-name">' + esc(sheetState.courseFileName) + '</p>' : '') +
-      (preview ? '<div class="import-preview">检查通过：' + preview.count + ' 门课程。</div>' : '') +
-      '<div class="settings-actions">' + btn('替换课表并导入', { action: 'confirm-course-import', variant: 'primary', disabled: !preview || !term || dirty }) + '</div>';
+      renderCsvPreview(sheetState, dirty || !term);
   } else if (view === 'image') {
     const images = sheetState.courseImages || (sheetState.courseImage ? [sheetState.courseImage] : []);
     const drafts = sheetState.courseDrafts || [];
@@ -182,7 +213,8 @@ export function renderCoursesSheet(ctx) {
       (sheetState.courseBusy ? btn('取消识别', { action: 'cancel-course-recognition', variant: 'ghost' }) : '') + '</div>' +
       (effectiveSchedule ? '' : '<p class="settings-note">按节次课程需要先配置作息；可用上方「填入参考冬夏作息」。</p>') +
       (rows ? '<div class="course-image-list">' + rows + '</div>' : '') +
-      (drafts.length ? '<div class="settings-actions">' + btn(scheduleDraft ? '导入课程并保存作息' : '替换课表并导入', { action: 'confirm-course-image', variant: 'primary', disabled: sheetState.courseBusy || dirty || issues.some(Boolean) }) + '</div>' : '');
+      (drafts.length ? '<p class="settings-note">将用 ' + drafts.length + ' 门课程替换现有 ' + state.courses.length + ' 门。确认后可从提示中撤回。</p>' +
+        '<div class="settings-actions">' + btn(scheduleDraft ? '替换课表并保存作息' : '替换课表并导入', { action: 'confirm-course-image', variant: 'primary', disabled: sheetState.courseBusy || dirty || issues.some(Boolean) }) + '</div>' : '');
   } else {
     const course = sheetState.courseEdit || {};
     body = '<div class="form-stack"><label class="field"><span class="field-label">时间方式</span><select class="input" id="manual-course-mode">' +
@@ -214,7 +246,7 @@ export function renderCoursesSheet(ctx) {
     body: termHtml + err + tabs + '<div class="course-sheet-body">' + body + '</div>' +
       '<div class="course-list-head"><strong>当前课程</strong><span>' + (state.courses || []).length + ' 门</span></div>' +
       '<div class="course-edit-list">' + (list || '<p class="muted small">还没有课程。</p>') + '</div>' + clear +
-      '<p class="settings-note">课表只保存在本机。CSV/图片导入会替换全部课程；手动添加会追加。图片识别只生成待确认草稿，不直接写入。</p>',
+      '<p class="settings-note">课表保存在本机。文件导入默认保留原课程。图片识别会生成草稿，确认后才替换课表。</p>',
     footer: btn('关闭', { action: 'close-sheet', variant: 'ghost' })
   });
 }
