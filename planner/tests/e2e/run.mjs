@@ -948,6 +948,7 @@ await test('ai: timetable switch controls course payload', async () => {
     context = JSON.parse(payloads[1].messages.find(m => m.role === 'user').content);
     assert.equal(context.courses.length, 1);
     assert.equal(context.courses[0].title, 'PAYLOAD_COURSE_SECRET');
+    assert.equal(JSON.stringify(payloads[1]).includes('SECRET_ROOM'), false);
     assert.equal(context.term.startDate, monday);
   });
 });
@@ -991,6 +992,9 @@ await test('settings: unsaved draft survives theme, clear-key and test connectio
     await page.fill('input[name="apiBaseUrl"]', 'https://local.example/v1');
     await page.fill('input[name="model"]', 'typed-model');
     await page.fill('input[name="apiKey"]', 'typed-key');
+    const hint = await page.locator('[data-test-target]').innerText();
+    assert.ok(hint.includes('https://local.example/v1/chat/completions') && hint.includes('typed-model'));
+    assert.ok(!hint.includes('typed-key'));
     await page.locator('[data-action="set-theme"][data-value="dark"]').click();
     await page.waitForTimeout(200);
     assert.equal(await page.inputValue('input[name="apiBaseUrl"]'), 'https://local.example/v1');
@@ -1160,6 +1164,59 @@ await test('ai: disabling timetable invalidates old request', async () => {
     assert.equal((await state(page)).decisions.length, 0);
     assert.equal(await page.locator('.ai-error').count(), 0);
   });
+});
+
+await test('ai: preview matches transmitted fields, memo permission expires after use and navigation', async () => {
+  const seed = buildSeed({ provider: true, apiBaseUrl: base + '/mock/v1' });
+  seed.memos[0].body = 'MEMO_PRIVATE </pre><img id="memo-probe">';
+  seed.plans[0].note = 'PLAN_NOTE </pre><img id="note-probe">';
+  await withPage(seed, async page => {
+    const toggle = page.locator('#include-ai-memos');
+    const preview = page.locator('[data-send-preview]');
+    const payloads = [];
+    page.on('request', req => {
+      if (req.url().includes('/chat/completions')) payloads.push(req.postDataJSON());
+    });
+    const data = async () => JSON.parse(await preview.textContent());
+    const send = async () => {
+      const before = await data();
+      const count = (await state(page)).decisions.length;
+      await clickAction(page, 'generate-ai');
+      await page.waitForFunction(n => JSON.parse(localStorage.getItem('maolingrixu.state.v1')).decisions.length > n, count);
+      await page.waitForSelector('.dossier');
+      const payload = payloads.at(-1);
+      const actual = JSON.parse(payload.messages.find(m => m.role === 'user').content);
+      assert.ok(!JSON.stringify(payload).includes('test-only'));
+      assert.equal(payload.model, seed.settings.model);
+      assert.deepEqual({ ...actual, now: before.now }, before);
+      return actual;
+    };
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await page.locator('[data-send-target] small').textContent(), base + '/mock/v1/chat/completions');
+    assert.ok(!(await page.locator('main').textContent()).includes('test-only'));
+    await page.locator('.ai-scope-data summary').click();
+    assert.match(await preview.innerText(), /PLAN_NOTE/);
+    assert.doesNotMatch(await preview.innerText(), /MEMO_PRIVATE/);
+    await toggle.click();
+    assert.equal(await toggle.isChecked(), true);
+    assert.equal(await preview.isVisible(), true);
+    assert.match(await preview.textContent(), /MEMO_PRIVATE/);
+    assert.equal(await page.locator('#note-probe, #memo-probe').count(), 0);
+    assert.equal(payloads.length, 0);
+    await page.goto(base + '/#/today');
+    await page.waitForSelector('[data-route="today"]');
+    await page.goto(base + '/#/ai');
+    await page.waitForSelector('#include-ai-memos');
+    assert.equal(await toggle.isChecked(), false);
+    assert.deepEqual((await send()).memos, []);
+    await toggle.click();
+    assert.ok((await send()).memos.some(m => m.body.includes('MEMO_PRIVATE')));
+    assert.equal(await toggle.isChecked(), false);
+    assert.deepEqual((await send()).memos, []);
+    assert.equal(payloads.length, 3);
+    assert.ok(!Object.hasOwn((await state(page)).settings, 'includeMemos'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }, { route: 'ai', width: 320 });
 });
 
 await test('ai: generate, apply, undo', async () => {

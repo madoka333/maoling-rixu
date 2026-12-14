@@ -31,7 +31,7 @@ export function contextHash(state, now = new Date()) {
   }
   return hash.toString(16).padStart(16, '0');
 }
-export function buildContext(state, now = new Date(), maxChars = 24000) {
+export function buildContext(state, now = new Date(), maxChars = 24000, { includeMemos = false } = {}) {
   const today = localDate(now);
   const selected = selectAiContextPlans(state.plans, now);
   const plans = selected.plans.map(p => {
@@ -50,7 +50,7 @@ export function buildContext(state, now = new Date(), maxChars = 24000) {
   assert(plans.some(p => p.status === 'todo'),
     '暂无参与 AI 规划的待办，可在无规划计划中勾选「今天需要完成」', 'NO_PLANS');
   const active = getActiveTimetable(state);
-  const courses = active.courses.map(c => ({ id: c.id, title: c.title, location: c.location,
+  const courses = active.courses.map(c => ({ id: c.id, title: c.title,
     weekday: c.weekday, timeMode: c.timeMode, periods: c.periods, start: c.start,
     durationMin: c.durationMin, weeks: c.weeks }));
   const schedule = active.courseSchedule ? { mode: active.courseSchedule.mode,
@@ -61,9 +61,10 @@ export function buildContext(state, now = new Date(), maxChars = 24000) {
   const context = { now: now.toISOString(), localDate: today, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     term, schedule, courses, plans, memos: [] };
   // Only selected plans are serialized. If they exceed budget, fail explicitly.
-  assert(JSON.stringify(context).length <= maxChars, '参与 AI 规划的计划超过上下文预算，请减少计划备注或增大预算', 'CONTEXT_TOO_LARGE');
-  const candidates = state.memos.filter(m => m.pinned || m.updatedAt >= +now - 7 * 86400000)
-    .sort(compareMemos);
+  assert(JSON.stringify(context).length <= maxChars, '发送内容过长，请精简计划备注或减少纳入的计划。', 'CONTEXT_TOO_LARGE');
+  // Only an explicit per-request selection can add memos. A new request defaults to none.
+  const candidates = includeMemos === true
+    ? state.memos.filter(m => m.pinned || m.updatedAt >= +now - 7 * 86400000).sort(compareMemos) : [];
   for (const m of candidates) {
     context.memos.push({ id: m.id, body: m.body, pinned: m.pinned });
     if (JSON.stringify(context).length > maxChars) context.memos.pop();
@@ -75,4 +76,11 @@ export function buildContext(state, now = new Date(), maxChars = 24000) {
     courseCount: courses.length, memoCount: context.memos.length,
     omittedMemos: candidates.length - context.memos.length, chars: JSON.stringify(context).length
   } };
+}
+
+// Compare the actual destination and selected rows again at send time. "now" may
+// move within a day. A changed date, budget or memo eligibility requires a new look.
+export function reviewStamp(settings, built) {
+  const { now, ...content } = built.context;
+  return JSON.stringify([settings.apiBaseUrl, settings.model, content]);
 }

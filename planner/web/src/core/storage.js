@@ -32,19 +32,19 @@ function rows(items, prefix, fields) {
 }
 export function validateState(raw) {
   assert(raw && [1, 2, 3, 4, 5, 6].includes(raw.schemaVersion), '数据版本不支持');
-  assert(Array.isArray(raw.decisions) && raw.decisions.length <= 20, '裁决历史无效');
+  assert(Array.isArray(raw.decisions) && raw.decisions.length <= 20, '建议历史无效');
   // History is validated separately; imported decisions cannot contain executable undo snapshots.
   const decisions = raw.decisions.map(d => {
     assert(d && typeof d.id === 'string' && d.id.startsWith('de_') && stamp(d.createdAt)
       && typeof d.contextHash === 'string' && typeof d.model === 'string'
-      && d.result && typeof d.result === 'object' && !Array.isArray(d.result), '裁决记录无效');
-    assert(d.appliedAt == null || stamp(d.appliedAt), '裁决应用时间无效');
+      && d.result && typeof d.result === 'object' && !Array.isArray(d.result), '建议记录无效');
+    assert(d.appliedAt == null || stamp(d.appliedAt), '建议应用时间无效');
     const parsed = normalizeResult(d.result);
-    assert(parsed.rejected.length === 0, '裁决包含非法时间建议');
+    assert(parsed.rejected.length === 0, '建议包含非法时间建议');
     return { id: d.id, createdAt: d.createdAt, contextHash: d.contextHash, model: d.model,
       result: parsed.result, appliedAt: d.appliedAt ?? null };
   });
-  assert(new Set(decisions.map(d => d.id)).size === decisions.length, '裁决 ID 重复');
+  assert(new Set(decisions.map(d => d.id)).size === decisions.length, '建议 ID 重复');
   const term = raw.term == null ? null : termFields(raw.term);
   const courseSchedule = validateCourseSchedule(raw.courseSchedule ?? null);
   const courses = rows(raw.courses ?? [], 'co_', c => courseFields(c, term, courseSchedule));

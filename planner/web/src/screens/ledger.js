@@ -1,3 +1,4 @@
+import { renderDestination } from '../ui/ai-destination.js';
 import { localDate } from '../core/date.js';
 import { LEDGER_CURRENCIES, LEDGER_CATEGORIES, ledgerMonth, ledgerBalances, previewLedgerBatch, validateLedger } from '../domain/ledger.js';
 import { btn, esc, field, pageHead, panel, empty, sheet, banner } from '../ui/components.js';
@@ -93,8 +94,8 @@ function importBody(ctx, ledger, ss) {
     (candidate.accountHint || candidate.toAccountHint ? '<p class="settings-note">账户提示：' + esc(candidate.accountHint || '未识别') + (candidate.toAccountHint ? ' → ' + esc(candidate.toAccountHint) : '') + '。请自行选择账户。</p>' : '') +
     (notices.has(index) ? '<p class="form-error show">' + esc(notices.get(index)) + '</p>' : '') +
     entryFields(candidate, ledger.accounts, 'candidates.' + index + '.') + '</fieldset>').join('');
-  return '<p class="confirm-copy">选择图片只在本机准备。点击「开始识别」后，本批图片会发送到你配置的 AI 服务（' + esc(ctx.state.settings?.apiBaseUrl || '未配置') +
-    ' / ' + esc(ctx.state.settings?.model || '未配置') + '）。请先遮挡完整卡号等敏感信息。最多 6 张；每次只请求一次，不自动重试。识别结果需逐笔编辑、确认后才记入账本。</p>' +
+  return renderDestination(ctx.state.settings) +
+    '<p class="confirm-copy">选图和准备图片都在本机进行。点击「开始识别」会发送本批支付截图，最多 6 张。不会附带已有账本或账户列表。请先遮挡姓名、卡号和二维码。识别结果逐笔确认后才会记账。</p>' +
     (!ledger.accounts.length ? '<p class="form-error show">确认导入前请先添加账户。</p>' : '') +
     '<form class="form-stack" data-form="ledger-images" novalidate><label class="field"><span class="field-label">支付截图</span><input class="input" type="file" name="images" multiple accept="image/jpeg,image/png,image/webp"' + (ss.busy ? ' disabled' : '') + '></label>' +
     btn('准备所选图片', { type: 'submit', variant: 'ghost', disabled: ss.busy }) + '</form>' + imageList +
