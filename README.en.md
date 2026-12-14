@@ -4,6 +4,10 @@ A local-first planner for Android and Windows. Keep appointments and recurring p
 
 The Android client bundles the web UI in a WebView. It also supports goals, routines, a personal ledger, important dates, reminders and widgets. The native Windows WPF app focuses on plans, memos and courses. Both clients can ask a user-selected HTTPS service for scheduling suggestions. This is optional and can send personal content to that service. Review [the privacy notes](PRIVACY.md) first.
 
+[User guide in Chinese](docs/guide.md) · [Sample timetable](docs/course-example.csv) · [Data flow in Chinese](docs/data-flow.md) · [中文首页](README.md)
+
+![Windows Today view with fictional appointments](docs/art/windows.png)
+
 ## Local preview and tests
 
 Use Node.js 20 or newer. Run `npm ci` inside `planner`, followed by `npm run dev`. Use the loopback URL printed in the terminal. Run `npm test` for unit tests. Set `CHROME_PATH` to a local Chromium executable and run `npm run e2e:all` for browser tests. The tests do not require API credentials.
