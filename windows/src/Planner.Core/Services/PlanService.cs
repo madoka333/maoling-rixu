@@ -33,6 +33,8 @@ public sealed class PlanService
             updated.UpdatedAt = now;
             updated.Status = state.Plans[index].Status;
             updated.CompletedAt = state.Plans[index].CompletedAt;
+            updated.LastDoneDate = state.Plans[index].LastDoneDate;
+            if (updated.Repeat != "none") updated.Status = "todo";
             state.Plans[index] = updated;
         });
     }
@@ -49,8 +51,8 @@ public sealed class PlanService
         {
             var plan = state.Plans.Find(p => p.Id == planId);
             if (plan is null) return;
-            var done = plan.Status == "done";
-            plan.Status = done ? "todo" : "done";
+            var done = PlanSchedule.IsDoneOn(plan, today);
+            plan.Status = done || plan.Repeat != "none" ? "todo" : "done";
             plan.CompletedAt = done ? null : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             plan.LastDoneDate = done ? null : stamp;
             plan.UpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -72,7 +74,7 @@ public sealed class PlanService
         if ((draft.Note ?? string.Empty).Length > StateValidator.MaxPlanNoteLength) return "plan.note.tooLong";
         var hasDate = !string.IsNullOrEmpty(draft.Date);
         var hasStart = !string.IsNullOrEmpty(draft.Start);
-        if (hasDate != hasStart) return "plan.schedule.partial";
+        if (hasDate != hasStart || hasDate != draft.DurationMin.HasValue) return "plan.schedule.partial";
         if (hasDate && !StateValidator.TryParseDate(draft.Date, out _)) return "plan.date.invalid";
         if (hasStart && !StateValidator.TryParseClock(draft.Start, out _)) return "plan.start.invalid";
         if (draft.DurationMin is < StateValidator.MinDurationMinutes or > StateValidator.MaxDurationMinutes)

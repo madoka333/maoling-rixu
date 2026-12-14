@@ -30,12 +30,6 @@ public static partial class StateValidator
     private static readonly string[] TimeModes = ["fixed", "periods", "unscheduled"];
     private static readonly string[] ScheduleModes = ["auto", "winter", "summer"];
 
-    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}$")]
-    private static partial Regex DatePattern();
-
-    [GeneratedRegex(@"^\d{2}:\d{2}$")]
-    private static partial Regex ClockPattern();
-
     [GeneratedRegex(@"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")]
     private static partial Regex MonthDayPattern();
 
@@ -124,13 +118,13 @@ public static partial class StateValidator
         if (!Statuses.Contains(plan.Status)) errors.Add("plan.status.invalid");
         if (!Repeats.Contains(plan.Repeat)) errors.Add("plan.repeat.invalid");
 
-        if (plan.Date is not null && !DatePattern().IsMatch(plan.Date)) errors.Add("plan.date.invalid");
-        if (plan.Start is not null && !ClockPattern().IsMatch(plan.Start)) errors.Add("plan.start.invalid");
+        if (plan.Date is not null && !TryParseDate(plan.Date, out _)) errors.Add("plan.date.invalid");
+        if (plan.Start is not null && !TryParseClock(plan.Start, out _)) errors.Add("plan.start.invalid");
         if (plan.DurationMin is < MinDurationMinutes or > MaxDurationMinutes) errors.Add("plan.duration.range");
 
         // 无规划计划：日期/钟点/时长必须同为 null，不允许半空。
         var unscheduled = plan.Date is null && plan.Start is null && plan.DurationMin is null;
-        if ((plan.Date is null) != (plan.Start is null)) errors.Add("plan.schedule.partial");
+        if (!unscheduled && (plan.Date is null || plan.Start is null || plan.DurationMin is null)) errors.Add("plan.schedule.partial");
         if (unscheduled && plan.Repeat != "none") errors.Add("plan.repeat.unscheduled");
 
         // 计划星期：0=周日 … 6=周六
@@ -140,11 +134,11 @@ public static partial class StateValidator
         }
         if (plan.Repeat == "weekly" && plan.RepeatDays.Count == 0) errors.Add("plan.repeatDays.empty");
 
-        if (plan.RepeatEndDate is not null && !DatePattern().IsMatch(plan.RepeatEndDate)) errors.Add("plan.repeatEnd.invalid");
+        if (plan.RepeatEndDate is not null && !TryParseDate(plan.RepeatEndDate, out _)) errors.Add("plan.repeatEnd.invalid");
         if (plan.RepeatEndDate is not null && plan.Date is not null &&
             string.CompareOrdinal(plan.RepeatEndDate, plan.Date) < 0) errors.Add("plan.repeatEnd.beforeStart");
-        if (plan.LastDoneDate is not null && !DatePattern().IsMatch(plan.LastDoneDate)) errors.Add("plan.lastDone.invalid");
-        if (plan.AiPlanningDate is not null && !DatePattern().IsMatch(plan.AiPlanningDate)) errors.Add("plan.aiDate.invalid");
+        if (plan.LastDoneDate is not null && !TryParseDate(plan.LastDoneDate, out _)) errors.Add("plan.lastDone.invalid");
+        if (plan.AiPlanningDate is not null && !TryParseDate(plan.AiPlanningDate, out _)) errors.Add("plan.aiDate.invalid");
         if (plan.AiPlanningDate is not null && !unscheduled) errors.Add("plan.aiDate.scheduled");
     }
 
@@ -197,11 +191,13 @@ public static partial class StateValidator
         if (decision.CreatedAt < 0) errors.Add("decision.createdAt");
         if (string.IsNullOrWhiteSpace(decision.ContextHash)) errors.Add("decision.contextHash");
         if (string.IsNullOrWhiteSpace(decision.Model)) errors.Add("decision.model");
+        if (decision.Order.Count > 40) { errors.Add("decision.order.tooMany"); return; }
         foreach (var change in decision.Order)
         {
             if (string.IsNullOrWhiteSpace(change.Id)) { errors.Add("decision.order.id"); break; }
-            if (change.Date is not null && !DatePattern().IsMatch(change.Date)) { errors.Add("decision.order.date"); break; }
-            if (change.Start is not null && !ClockPattern().IsMatch(change.Start)) { errors.Add("decision.order.start"); break; }
+            if ((change.Date is null) != (change.Start is null)) { errors.Add("decision.order.partial"); break; }
+            if (change.Date is not null && !TryParseDate(change.Date, out _)) { errors.Add("decision.order.date"); break; }
+            if (change.Start is not null && !TryParseClock(change.Start, out _)) { errors.Add("decision.order.start"); break; }
         }
     }
 

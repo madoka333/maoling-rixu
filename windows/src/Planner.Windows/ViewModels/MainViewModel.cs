@@ -69,7 +69,7 @@ public sealed class MainViewModel : ObservableObject
         ClearAiKeyCommand = new RelayCommand(() => { _secrets.Clear(); AiKey = string.Empty; NotifyAi(); });
         TestConnectionCommand = new AsyncRelayCommand(TestConnectionAsync, () => AiConfigured, ex => MessageBox.Show(ex.Message, "猫铃日序"));
         GenerateDecisionCommand = new AsyncRelayCommand(GenerateDecisionAsync, () => AiConfigured, ex => MessageBox.Show(ex.Message, "猫铃日序"));
-        ApplyDecisionCommand = new RelayCommand(parameter => ApplyDecision(parameter is bool allow && allow));
+        ApplyDecisionCommand = new RelayCommand(ApplyDecision);
         UndoApplyCommand = new RelayCommand(UndoApply);
         _termStartDraft = session.State.Term?.StartDate ?? string.Empty;
         _termWeeksDraft = session.State.Term?.TotalWeeks.ToString() ?? string.Empty;
@@ -171,7 +171,7 @@ public sealed class MainViewModel : ObservableObject
             "memos" => "备忘",
             "settings" => "设置",
             "courses" => "课表",
-            "ai" => "AI 裁决",
+            "ai" => "AI 建议",
             _ => "今日"
         };
         _termStartDraft = _session.State.Term?.StartDate ?? string.Empty;
@@ -232,6 +232,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasTodayCourses));
         OnPropertyChanged(nameof(IsEmptyToday));
         OnPropertyChanged(nameof(Version));
+        NotifyAi();
     }
 
     private void RefreshMemos()
@@ -417,19 +418,23 @@ public sealed class MainViewModel : ObservableObject
         {
             var decision = LatestDecision;
             if (decision is null || decision.Order.Count == 0) return "没有时间调整建议。";
-            var lines = new List<string>();
-            foreach (var change in decision.Order)
+            if (decision.AppliedAt is not null) return "调整已写入计划，可在今日或计划中查看。";
+            var preview = _decisions.Preview(decision);
+            var lines = new List<string>(preview.Details);
+            if (preview.Skipped > 0)
+                lines.Add($"保留原安排或跳过 {preview.Skipped} 项（包含已完成、重复或已移除的计划）。");
+            if (preview.Conflicts.Count > 0)
             {
-                var plan = _session.State.Plans.FirstOrDefault(pl => pl.Id == change.Id);
-                if (plan is null) continue;
-                var when = change.Date is null ? "保持" : change.Date + " " + change.Start;
-                lines.Add(plan.Title + " → " + when);
+                lines.Add("\n时间重叠");
+                lines.AddRange(preview.Conflicts);
             }
-            return lines.Count == 0 ? "没有可应用的调整。" : string.Join("\n", lines);
+            return string.Join("\n", lines);
         }
     }
 
-    public bool HasApplyUndo => _applyUndoToken is not null;
+    public bool HasApplyUndo => _decisions.CanUndo(_applyUndoToken);
+    public bool CanApplyDecision => LatestDecision is { AppliedAt: null } decision
+        && _decisions.Preview(decision).Changes.Count > 0;
 
     private Decision? LatestDecision => _session.State.Decisions.FirstOrDefault();
 
@@ -443,6 +448,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(DecisionMeta));
         OnPropertyChanged(nameof(DecisionOrderText));
         OnPropertyChanged(nameof(HasApplyUndo));
+        OnPropertyChanged(nameof(CanApplyDecision));
         (TestConnectionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (GenerateDecisionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
@@ -477,12 +483,12 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task GenerateDecisionAsync()
     {
-        AiStatus = "正在生成裁决…";
+        AiStatus = "正在生成建议…";
         try
         {
             var outcome = await _decisions.GenerateAsync("req-" + Guid.NewGuid().ToString("N")[..8],
                 DateOnly.FromDateTime(DateTime.Now), _session.Version, CancellationToken.None);
-            AiStatus = outcome.Ok ? "裁决已生成。" : "生成失败：" + DescribeAiFailure(outcome.Failure);
+            AiStatus = outcome.Ok ? "建议已生成。确认时间后再应用。" : "生成失败：" + DescribeAiFailure(outcome.Failure);
         }
         finally
         {
@@ -490,27 +496,35 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void ApplyDecision(bool allowConflicts)
+    private void ApplyDecision()
     {
         var decision = LatestDecision;
-        if (decision is null) return;
-        var outcome = _decisions.Apply(decision.Id, allowConflicts);
+        if (decision is null || decision.AppliedAt is not null) return;
+        var version = _session.Version;
+        var preview = _decisions.Preview(decision);
+        var overlaps = preview.Conflicts.Count > 0;
+        if (overlaps)
+        {
+            var example = string.Join("\n", preview.Conflicts.Take(3));
+            var more = preview.Conflicts.Count > 3 ? "\n完整预览可在建议下方查看。" : "";
+            var message = $"{example}{more}\n\n仍要应用这 {preview.Changes.Count} 项调整吗？";
+            if (MessageBox.Show(message, "时间重叠", MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        }
+        var outcome = _decisions.Apply(decision.Id, overlaps, version);
         if (!outcome.Ok)
         {
-            var message = outcome.Detail switch
+            AiStatus = outcome.Detail switch
             {
-                "apply.conflicts" => "与已有计划时间冲突：\n" + string.Join("\n", outcome.Preview?.Conflicts.Take(5) ?? Array.Empty<string>())
-                                     + "\n\n仍要应用？请再点一次“强制应用”。",
+                "apply.stale" or "apply.conflicts" => "安排已变化，请重新查看时间后再应用。",
                 "apply.nothing" => "没有可应用的调整。",
-                _ => outcome.Detail ?? "应用失败"
+                _ => "无法保存调整，请检查文件状态。"
             };
-            MessageBox.Show(message, "猫铃日序");
             NotifyAi();
             return;
         }
         _applyUndoToken = outcome.UndoToken;
-        AiStatus = "已应用 " + (outcome.Preview?.Changes.Count ?? 0) + " 项调整。";
-        NotifyAi();
+        AiStatus = $"已应用 {preview.Changes.Count} 项调整。下次修改前可以撤回。";
         Refresh();
     }
 
@@ -518,10 +532,14 @@ public sealed class MainViewModel : ObservableObject
     {
         if (_applyUndoToken is null) return;
         var outcome = _decisions.Undo(_applyUndoToken);
-        if (!outcome.Ok) { MessageBox.Show("撤回失败：" + outcome.Detail, "猫铃日序"); return; }
+        if (!outcome.Ok)
+        {
+            AiStatus = outcome.Detail == "undo.expired" ? "已有新的修改，保留了最新安排。" : "撤回未保存，请重试。";
+            NotifyAi();
+            return;
+        }
         _applyUndoToken = null;
         AiStatus = "已撤回上次应用。";
-        NotifyAi();
         Refresh();
     }
 

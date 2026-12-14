@@ -69,10 +69,10 @@ public sealed class TodayQuery
         return new TodayProjection(today, ordered, overdue, unscheduled, courses, openCount, next);
     }
 
-    private static IReadOnlyList<Course> CoursesOn(DateOnly today, AppState state)
+    internal static IReadOnlyList<Course> CoursesOn(DateOnly today, AppState state)
     {
         if (!state.Settings.TimetableEnabled || state.Term is null) return Array.Empty<Course>();
-        if (!StateValidator.TryParseDate(state.Term.StartDate, out var termStart)) return Array.Empty<Course>();
+        if (!StateValidator.TryParseDate(state.Term.StartDate, out var termStart) || today < termStart) return Array.Empty<Course>();
 
         var weekday = (int)today.DayOfWeek == 0 ? 7 : (int)today.DayOfWeek;   // 课程编码 1=周一…7=周日
         var week = (today.DayNumber - termStart.DayNumber) / 7 + 1;
