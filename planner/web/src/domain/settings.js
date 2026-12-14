@@ -1,7 +1,7 @@
-import { protectSettings, withoutProvider } from '../core/credentials.js';
+import { protectSettings } from '../core/credentials.js';
 import { assert } from '../core/errors.js';
 import { settingsFields } from './validation.js';
-import { parseBackup, exportBackup, STORAGE_KEY } from '../core/storage.js';
+import { parseBackup, exportBackup, backupContents, encodeBackup, STORAGE_KEY } from '../core/storage.js';
 export function createSettings(store, host = globalThis) {
   function replaceContents(next) {
     const before = store.getState();
@@ -30,8 +30,7 @@ export function createSettings(store, host = globalThis) {
       const raw = globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v6') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v5') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v4') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v3');
       assert(raw, '没有保存的升级前数据；新安装不会生成旧版备份');
       const old = JSON.parse(raw); assert([1, 2, 3, 4, 5].includes(old.schemaVersion), '升级前备份版本无效');
-      if (old.settings) old.settings = withoutProvider(old.settings);
-      return JSON.stringify(old, null, 2);
+      return encodeBackup(backupContents(old));
     },
     validateImport: parseBackup,
     import(json, { replaceUnreadable = false } = {}) {

@@ -19,13 +19,15 @@ export function renderSettings(ctx) {
     ? '<div class="form-error show">' + esc(ui.timetableError) + '</div>' : '<div class="form-error"></div>';
   const test = ui.settingsTest || null;
   const error = ui.settingsError ? '<div class="form-error show">' + esc(ui.settingsError) + '</div>' : '<div class="form-error"></div>';
-  const header = '<details class="panel"><summary>关于 · 离线第三方许可</summary><div class="panel-body">' + licenses.map(l => '<details><summary>' + esc(l.title) + '</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">' + esc(l.text) + '</pre></details>').join('') + '</div></details>' + pageHead({
-    eyebrow: 'SYSTEM / 设置',
+  const header = pageHead({
     title: '偏好设置',
-    lede: '管理外观、数据和可选的 AI 服务。备份不含 API Key。'
+    lede: '数据保存在本机。换设备前，先保存一份备份。'
   });
+  const notices = '<details class="local-notices"><summary>离线第三方许可</summary>' +
+    licenses.map(item => '<details><summary>' + esc(item.title) + '</summary><pre>' +
+      esc(item.text) + '</pre></details>').join('') + '</details>';
 
-  const aiBlock = '<section class="settings-block"><div class="settings-head"><h2>AI 服务</h2><p>OpenAI 兼容接口。地址不会自动补 /v1，请写完整前缀。</p></div>' +
+  const aiBlock = '<section class="settings-block"><div class="settings-head"><h2>AI 服务</h2><p>可选。使用兼容接口时，请填完整地址前缀，包括服务商要求的 /v1。</p></div>' +
     '<div class="settings-body"><form id="settings-form" class="form-stack" data-form="settings">' + error +
     '<label class="field"><span class="field-label">服务地址 <span class="hint">HTTPS</span></span>' +
     '<input class="input" name="apiBaseUrl" type="url" value="' + esc(draft.apiBaseUrl) + '" data-draft="apiBaseUrl" placeholder="https://api.deepseek.com 或 https://api.openai.com/v1" autocomplete="off" spellcheck="false"></label>' +
@@ -41,32 +43,39 @@ export function renderSettings(ctx) {
     '<div class="settings-actions">' + btn('测试连接', { action: 'test-ai', variant: 'ghost', iconName: 'wifi' }) + btn('保存设置', { action: 'save-settings', variant: 'primary', iconName: 'check' }) + '</div>' +
     '</div></section>';
 
-  const timetableBlock = '<section class="settings-block"><div class="settings-head"><h2>课表</h2><p>课表能力总开关。默认关闭；关闭会保留已有课程、学期和作息，不删除数据。</p></div>' +
+  const timetableBlock = '<section class="settings-block"><div class="settings-head"><h2>课表</h2><p>按需启用，在今日页查看课程。</p></div>' +
     '<div class="settings-body">' + timetableError +
-    '<label class="toggle-row"><input type="checkbox" id="timetable-enabled"' + (timetableOn ? ' checked' : '') + '><span>启用课表 <span class="hint">开启后显示课表，并将课程时间纳入 AI 规划和冲突检查。关闭会保留已有课程。</span></span></label>' +
-    '<p class="settings-note">关闭后首页不显示课程、课表入口和空态引导；课程数据仍在备份中。重新开启可继续使用已有课程。切换会立即保存，保存失败则保持原状态。</p>' +
+    '<label class="toggle-row"><input type="checkbox" id="timetable-enabled"' + (timetableOn ? ' checked' : '') + '><span>启用课表 <span class="hint">开启后，课程时间会参与冲突检查和 AI 安排建议。</span></span></label>' +
+    '<p class="settings-note">关闭后保留已有课程、学期和作息。</p>' +
     (timetableOn ? '<div class="settings-actions">' + btn('管理课表', { action: 'open-courses', variant: 'ghost', iconName: 'calendar' }) + '</div>' : '') +
     '</div></section>';
 
-  const reminderBlock = '<section class="settings-block"><div class="settings-head"><h2>计划提醒</h2><p>有排期的待办在开始前弹窗提醒，每日定量任务在 AI 排好时间后参与。</p></div><div class="settings-body">' +
+  const reminderBlock = '<section class="settings-block"><div class="settings-head"><h2>计划提醒</h2><p>只提醒已经安排好时间的待办。</p></div><div class="settings-body">' +
     '<label class="toggle-row"><input id="reminder-enabled" type="checkbox"' + (state.settings.reminderEnabled ? ' checked' : '') + '><span>启用计划提醒</span></label>' +
     '<label class="field"><span class="field-label">提前分钟 <span class="hint">0–1440 分钟</span></span><input id="reminder-lead" class="input" type="number" min="0" max="1440" value="' + esc(state.settings.reminderLeadMin ?? 5) + '"></label>' +
-    '<p class="settings-note">网页需要保持打开；Android 安装包在允许通知后可使用系统提醒。系统省电和通知设置可能延迟或阻止提醒。系统闹钟为非精确提醒，最多同步未来 30 天、256 条；打开应用会更新。</p>' +
+    '<p class="settings-note">网页需保持打开。Android 需开启通知，省电设置可能推迟提醒。最多同步未来 30 天内的 256 条提醒。</p>' +
     '<div class="settings-actions">' + btn('保存提醒', { action: 'save-reminders', variant: 'primary' }) + btn('测试弹窗', { action: 'test-reminder' }) + '</div></div></section>';
 
-  const themeBlock = '<section class="settings-block"><div class="settings-head"><h2>外观</h2><p>系统、浅色或深色。切换会立即写入本机。</p></div>' +
+  const themeBlock = '<section class="settings-block"><div class="settings-head"><h2>外观</h2><p>主题切换后自动保存。</p></div>' +
     '<div class="settings-body"><div class="theme-row"><div class="segmented" role="tablist" aria-label="主题">' +
     [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) =>
       '<button type="button" role="tab" aria-selected="' + (draft.theme === key) + '" class="seg-btn' + (draft.theme === key ? ' active' : '') + '" data-action="set-theme" data-value="' + key + '">' + label + '</button>'
     ).join('') + '</div></div></div></section>';
 
-  const dataBlock = '<section class="settings-block"><div class="settings-head"><h2>数据</h2><p>本机优先。导出不包含 API Key；导入不会接受别人文件里的 Key。</p></div>' +
-    '<div class="settings-body"><div class="data-actions">' +
-    btn('导出备份', { action: 'export-data', variant: 'ghost', iconName: 'download' }) +
+  const dataBlock = '<section class="settings-block backup-block"><div class="settings-head"><h2>备份与恢复</h2>' +
+    '<p>Android 和浏览器可互相导入。Windows 版使用独立格式。</p></div>' +
+    '<div class="settings-body"><div class="backup-counts">' +
+    '<span><b>' + state.plans.length + '</b> 项计划</span>' +
+    '<span><b>' + state.memos.length + '</b> 条备忘</span>' +
+    '<span><b>' + state.ledger.entries.length + '</b> 笔账目</span></div>' +
+    '<div class="data-actions">' +
+    btn('导出备份', { action: 'export-data', variant: 'primary', iconName: 'download' }) +
     btn('导入备份', { action: 'import-data', variant: 'ghost', iconName: 'upload' }) +
+    '</div><p class="settings-note">另含课表、目标与投入、日常、心愿、重要日和 AI 建议历史。未提交的草稿与 AI 连接设置不会导出。</p>' +
+    '<div class="backup-tools">' +
     btn('导出升级前备份', { action: 'export-before-upgrade', variant: 'ghost' }) +
-    '</div><div class="settings-actions">' + btn('清空计划与备忘', { action: 'clear-data', variant: 'danger', iconName: 'trash' }) + '</div>' +
-    '<p class="settings-note">备份包含账本、重要日、计划、备忘、课表与裁决历史，不包含服务地址、模型、Key 和未提交草稿；导入会替换这些内容和学期设置，但保留本机课表开关。卸载 APK 或清除应用数据会删除全部内容；计划与备忘最多各 10000 条，课程最多 200 门，备份上限 5 MB。</p></div></section>';
+    btn('清空计划与备忘', { action: 'clear-data', variant: 'ghost', iconName: 'trash' }) +
+    '</div></div></section>';
 
   const about = '<section class="settings-block"><div class="settings-head"><h2>关于</h2><p>猫铃日序 · 本地优先的计划与备忘。</p></div>' +
     '<div class="settings-body">' +
@@ -75,24 +84,55 @@ export function renderSettings(ctx) {
     '<div class="about-row"><span class="k">AI</span><span class="v">用户自行配置兼容服务，手动发起请求</span></div>' +
     '<div class="about-row"><span class="k">网络</span><span class="v">应用不设账号，不收集使用统计</span></div>' +
     '<div class="about-row"><span class="k">设计</span><span class="v">猫铃与记事本 · AI 辅助生成图标</span></div>' +
-    '<div class="settings-version">RIXU · ' + esc(typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'development') + '</div></div></section>';
+    notices + '<div class="settings-version">RIXU · ' + esc(typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'development') + '</div></div></section>';
 
-  return '<div class="page-enter">' + header + '<div class="settings-stack">' + aiBlock + timetableBlock + reminderBlock + themeBlock + dataBlock + about + '</div></div>';
+  return '<div class="page-enter">' + header + '<div class="settings-stack">' + themeBlock + dataBlock + reminderBlock + timetableBlock + aiBlock + about + '</div></div>';
 }
 
 export function renderExportSheet(ctx) {
   let json;
   try { json = ctx.ui.sheet?.legacy ? ctx.app.settings.exportBeforeUpgrade() : ctx.app.settings.export(); }
   catch (e) { return sheet({ title: '无法导出', sub: 'BACKUP', body: '<p>' + esc(e.message) + '</p>', footer: btn('关闭', { action: 'close-sheet' }) }); }
-  const tooLarge = json.length > 5_000_000;
+  const legacy = ctx.ui.sheet?.legacy;
+  const bytes = new TextEncoder().encode(json).byteLength;
+  const size = bytes >= 1_000_000 ? (bytes / 1_000_000).toFixed(2) + ' MB' : Math.ceil(bytes / 1000) + ' KB';
   return sheet({
-    title: ctx.ui.sheet?.legacy ? '升级前备份' : '导出备份', sub: 'BACKUP / JSON · 不包含 API Key',
-    body: '<p class="confirm-copy">' + (ctx.ui.sheet?.legacy ? '这是本次数据格式升级前保存的旧版数据，不包含升级后的新增或修改。' : '这份 JSON 包含主目标、小目标、投入记录和当前与历史心愿、奖励流水、日常、小步目标和完成记录、账本、重要日、计划、备忘、课表与裁决历史。新数据格式不能导入旧版应用。') + '不包含 API Key。复制后请自己保存好。未提交草稿不在备份中。</p>' +
-      (tooLarge ? '<div class="form-error show">备份超过 5 MB，复制会失败，也无法再导入。请先清理部分内容再导出。</div>' : '') +
-      '<textarea class="textarea sheet-textarea" id="export-json" readonly>' + esc(json) + '</textarea>' +
-      '<div class="copy-row">' + btn('复制 JSON', { action: 'copy-export', variant: 'primary', iconName: 'copy' }) + '</div>',
-    footer: btn('关闭', { action: 'close-sheet', variant: 'ghost' })
+    title: legacy ? '升级前备份' : '导出备份', sub: 'JSON · ' + size,
+    body: '<p class="confirm-copy">' + (legacy ? '这份旧版数据不含升级后的修改。' : '含日程、备忘、课表、目标、心愿、账本和建议历史。') +
+      '文件可能包含私人内容，请保存到可信的位置。</p>' +
+      '<p class="backup-exclusion">' + icon('shield', 15) + '不含服务地址、模型设置、API Key 和未提交草稿</p>' +
+      '<label class="field"><span class="field-label">文件预览</span><textarea class="textarea sheet-textarea" id="export-json" readonly>' +
+      esc(json) + '</textarea></label>' +
+      '<div class="copy-row">' + btn('复制 JSON', { action: 'copy-export', variant: 'ghost', iconName: 'copy' }) + '</div>',
+    footer: btn('关闭', { action: 'close-sheet', variant: 'ghost' }) +
+      btn('保存文件', { action: 'save-backup', variant: 'primary', iconName: 'download' })
   });
+}
+
+function backupPreview(current, next, recovering) {
+  if (!next) return '';
+  const counts = data => [
+    [data.plans.length, '项计划'], [data.memos.length, '条备忘'],
+    [data.courses.length, '门课程'], [data.decisions.length, '条 AI 建议'],
+    [data.ledger.accounts.length, '个账户'], [data.ledger.entries.length, '笔账目'],
+    [data.importantDays.length, '个重要日'], [data.objectives.goals.length, '个目标'],
+    [data.objectives.goals.reduce((sum, goal) => sum + goal.children.length, 0), '个小目标'],
+    [data.objectives.efforts.length, '条投入'], [data.life.rewards.length, '个心愿'],
+    [data.life.entries.length, '条积分流水'], [data.life.routines.length, '张日常清单'],
+    [data.life.steps.length, '个小步'], [data.life.completions.length, '条完成记录']
+  ];
+  const before = counts(current);
+  const rows = counts(next).map(([n, unit], i) => {
+    const old = before[i][0];
+    if (i >= 2 && !old && !n) return '';
+    const label = n + ' ' + unit;
+    return '<li' + (old && !n && !recovering ? ' class="removed"' : '') + '>' +
+      '<span>' + (recovering ? '未知' : old) + '</span><span aria-hidden="true">→</span><b>' + label + '</b></li>';
+  }).join('');
+  return '<section class="import-preview" aria-live="polite">' +
+    '<h3>检查通过 · 将替换本机内容</h3><p>当前数量 → 备份数量</p><ul>' + rows + '</ul>' +
+    '<p>同数量的记录也会替换。' + (next.term ? '包含学期和作息。' : current.term ? '本机学期将被清空。' : '') +
+    '保留本机的主题、提醒设置、课表开关和 AI 连接设置。</p></section>';
 }
 
 export function renderImportSheet(ctx) {
@@ -105,16 +145,14 @@ export function renderImportSheet(ctx) {
     '<div class="copy-row">' + btn('复制原始数据', { action: 'copy-raw', variant: 'ghost', iconName: 'copy' }) + '</div>' +
     '<label class="toggle-row"><input type="checkbox" id="confirm-recover-import"' + (confirmed ? ' checked' : '') + '><span>我已保存原始数据，或接受不可读原文被覆盖且无法撤回</span></label>' : '';
   const error = ui.sheet?.error ? '<div class="form-error show">' + esc(ui.sheet.error) + '</div>' : '<div class="form-error"></div>';
-  const previewHtml = preview
-    ? '<div class="import-preview">检查通过：' + preview.plans.length + ' 项计划 · ' + preview.memos.length + ' 条备忘 · ' + preview.courses.length + ' 门课程 · ' + preview.decisions.length + ' 条裁决历史 · ' + preview.ledger.entries.length + ' 笔账目 · ' + (preview.importantDays?.length || 0) + ' 个重要日 · ' + preview.life.rewards.length + ' 个心愿 · ' + preview.life.routines.length + ' 张日常清单。将一并替换奖励和日常历史。AI 设置保持本机不变。</div>'
-    : '';
+  const previewHtml = backupPreview(ctx.state, preview, recovering);
   return sheet({
-    title: recovering ? '从备份恢复' : '导入备份', sub: 'BACKUP / 需要先检查',
-    body: '<p class="confirm-copy">选择之前保存的 JSON 文件，或把 JSON 粘进来。文件只在本机读取。猫铃日序会先校验版本、ID 和字段；确认后替换账本、重要日、计划、备忘、课表和学期设置；AI 服务地址、Key、模型、主题和课表开关保持本机不变。课程数据会恢复，但在本机开关关闭时处于休眠状态。</p>' + error +
+    title: recovering ? '从备份恢复' : '导入备份', sub: '本机校验 · JSON',
+    body: '<p class="confirm-copy">选择文件会自动检查。也可以粘贴 JSON 后手动检查。确认前不会改动本机数据。</p>' + error +
       recovery + '<label class="field"><span class="field-label">选择备份文件 <span class="hint">JSON · 最多 5 MB</span></span><input class="input" id="backup-file" type="file" accept=".json,application/json,text/plain"></label>' +
       '<p class="form-hint" role="status" data-backup-status>' + (reading ? '正在读取文件…' : (ui.sheet?.importFileName ? '已读取文件：' + esc(ui.sheet.importFileName) + '。如需更换，请重新选择。' : '也可以直接粘贴 JSON')) + '</p>' +
-      '<textarea class="textarea sheet-textarea" id="import-json" aria-label="备份 JSON" placeholder="粘贴备份 JSON…"' + (reading ? ' disabled' : '') + '>' + esc(ui.sheet?.importText || '') + '</textarea>' +
       previewHtml +
+      '<textarea class="textarea sheet-textarea" id="import-json" aria-label="备份 JSON" placeholder="粘贴备份 JSON…"' + (reading ? ' disabled' : '') + '>' + esc(ui.sheet?.importText || '') + '</textarea>' +
       '<div class="copy-row">' + btn('检查 JSON', { action: 'check-import', variant: 'ghost', disabled: reading }) + '</div>',
     footer: btn('取消', { action: 'close-sheet', variant: 'ghost' }) +
       '<button type="button" class="btn btn-primary" data-action="confirm-import"' + (preview && !reading && (!recovering || confirmed) ? '' : ' disabled') + '>' + (recovering ? '恢复并覆盖不可读数据' : '确认导入') + '</button>'
@@ -125,7 +163,7 @@ export function renderClearSheet(ctx) {
   const error = ctx.ui.sheet?.error ? '<div class="form-error show">' + esc(ctx.ui.sheet.error) + '</div>' : '';
   return sheet({
     title: '清空计划与备忘？', sub: 'DANGER / 可撤销一次',
-    body: error + '<p class="confirm-copy">会移除全部计划、备忘和裁决历史，但保留 AI 服务设置与 Key。清空后可以在提示里撤回一次；如果之后又改了任何数据，撤回会被拒绝。未提交草稿单独保留，可在新建窗口清空。</p>',
+    body: error + '<p class="confirm-copy">将移除全部计划、备忘和 AI 建议历史。保留草稿、目标、账本和设置。下次修改前，可在提示中撤回一次。</p>',
     footer: btn('取消', { action: 'close-sheet', variant: 'ghost' }) +
       '<button type="button" class="btn btn-danger" data-action="confirm-clear">清空内容</button>'
   });

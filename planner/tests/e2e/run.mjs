@@ -1687,6 +1687,43 @@ await test('settings: version matches package metadata', async () => {
   });
 });
 
+await test('backup file: downloaded bytes, reimport after clear and undo', async () => {
+  const seed = buildSeed({ provider: true, theme: 'dark' });
+  await withPage(seed, async page => {
+    const before = await state(page);
+    await clickAction(page, 'export-data');
+    const [download] = await Promise.all([page.waitForEvent('download'), clickAction(page, 'save-backup')]);
+    assert.match(download.suggestedFilename(), /^MaolingRixu-mobile-\d{4}-\d{2}-\d{2}-\d{6}\.json$/);
+    const buffers = [];
+    for await (const chunk of await download.createReadStream()) buffers.push(chunk);
+    const json = Buffer.concat(buffers).toString('utf8');
+    assert.equal(json, await page.locator('#export-json').inputValue());
+    assert.ok(!json.includes('test-only') && !json.includes(seed.settings.apiBaseUrl));
+    assert.equal(JSON.parse(json).platform, 'maoling-rixu/mobile');
+    await page.locator('.sheet-close').click();
+    await clickAction(page, 'clear-data');
+    await clickAction(page, 'confirm-clear');
+    await waitSheetGone(page);
+    const cleared = await state(page);
+    assert.equal(cleared.plans.length, 0);
+    await clickAction(page, 'import-data');
+    await page.locator('#backup-file').setInputFiles({
+      name: download.suggestedFilename(), mimeType: 'application/json',
+      buffer: Buffer.from(json.replace(/\n/g, '\r\n'))
+    });
+    await page.waitForSelector('.import-preview');
+    assert.ok((await page.locator('.import-preview').innerText()).includes(before.plans.length + ' 项计划'));
+    assert.deepEqual(await state(page), cleared);
+    await clickAction(page, 'confirm-import');
+    await waitSheetGone(page);
+    assert.deepEqual((await state(page)).plans, validateState(before).plans);
+    assert.deepEqual((await state(page)).settings, validateState(before).settings);
+    await page.locator('.toast-undo').click();
+    assert.deepEqual(await state(page), cleared);
+    await download.delete();
+  }, { route: 'settings' });
+});
+
 await test('backup file: preview, validation, confirm and undo preserve settings', async () => {
   const seed = buildSeed({ provider: true, theme: 'dark', timetable: true });
   await withPage(seed, async page => {
@@ -1734,7 +1771,7 @@ await test('backup file: stale asynchronous reads cannot replace a newer draft',
     await clickAction(page, 'export-data');
     const backup = await page.locator('#export-json').inputValue();
     await page.locator('.sheet-close').click();
-    await page.evaluate(() => { const original = Blob.prototype.text; Blob.prototype.text = function() { return this.name === 'slow.json' ? new Promise(resolve => setTimeout(() => resolve(original.call(this)), 700)) : original.call(this); }; });
+    await page.evaluate(() => { const original = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = function() { return this.name === 'slow.json' ? new Promise(resolve => setTimeout(() => resolve(original.call(this)), 700)) : original.call(this); }; });
     const upload = (name, value) => page.locator('#backup-file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(value) });
     await clickAction(page, 'import-data');
     await upload('slow.json', backup);
