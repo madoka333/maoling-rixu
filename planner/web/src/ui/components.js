@@ -157,10 +157,6 @@ export function field({ label, name, value = '', type = 'text', placeholder = ''
     (inputMode ? ' inputmode="' + esc(inputMode) + '"' : '') + ' ' + extra + '></label>';
 }
 
-export function privacyLine() {
-  return '<div class="ai-privacy"><div class="mono">PRIVACY / 本机优先</div><p>只把本次纳入 AI 规划的计划标题、时间、备注和置顶/近期备忘发送到你配置的 AI 服务；每日定量任务每天参与规划；其他未勾选「今天需要完成」的无规划计划不发送。Key 只保存在本机，不写入备份。</p></div>';
-}
-
 export function timeChip(text, tone = '') {
   return '<span class="chip ' + tone + '">' + text + '</span>';
 }

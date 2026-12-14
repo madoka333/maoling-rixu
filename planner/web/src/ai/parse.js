@@ -60,6 +60,6 @@ export function parseDecision(content, plans, now = Date.now()) {
     return normalizeResult(JSON.parse(content.slice(start, end + 1)), plans, now);
   } catch {
     // Raw text can contain user data. UI may explicitly offer a copy button; never log automatically.
-    throw new AppError('AI_PARSE', '无法解析裁决，请重试或复制原始响应检查。', { raw: content });
+    throw new AppError('AI_PARSE', '无法解析建议，请重试或复制原始响应检查。', { raw: content });
   }
 }

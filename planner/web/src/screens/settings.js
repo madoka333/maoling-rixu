@@ -1,3 +1,4 @@
+import { testTargetText } from '../ui/ai-destination.js';
 import { icon } from '../ui/icons.js';
 import { pageHead, btn, chip, esc, sheet, field } from '../ui/components.js';
 const licenses = typeof __THIRD_PARTY_LICENSES__ === 'undefined' ? [] : __THIRD_PARTY_LICENSES__;
@@ -37,7 +38,8 @@ export function renderSettings(ctx) {
     '<button type="button" class="key-reveal" data-action="toggle-key" aria-label="显示或隐藏 Key">' + icon('eye', 17) + '</button></span></label>' +
     (hasKey ? '<div class="key-saved"><span>' + icon('shield', 12) + (draft.clearKey ? ' 保存后清除 Key' : onDevice ? ' 密钥已在本机加密' : ' 密钥保存在当前浏览器') + '</span><button type="button" class="clear-key" data-action="clear-key">清除 Key</button></div>' : '') +
     '<label class="field"><span class="field-label">模型 <span class="hint">必填</span></span><input class="input" name="model" type="text" value="' + esc(draft.model) + '" data-draft="model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false"></label>' +
-    '<p class="settings-note">' + (onDevice ? '密钥用 Android Keystore 加密。' : '浏览器以明文保存密钥，仅建议使用测试数据。') + '更改地址会解除原密钥绑定，请重新输入。自托管服务也须使用 HTTPS。测试连接只会发送一句测试文本，可能产生少量费用。</p>' +
+    '<p class="settings-note">' + (onDevice ? '密钥用 Android Keystore 加密。' : '浏览器以明文保存密钥，仅建议使用测试数据。') + '更改地址会解除原密钥绑定，请重新输入。测试连接可能产生费用。</p>' +
+    '<p class="settings-note send-target-note" data-test-target>' + esc(testTargetText(draft)) + '</p>' +
     '</form>' +
     '<div class="test-result ' + (test?.tone || '') + (test ? ' show' : '') + '" data-test-result>' + (test ? esc(test.text) : '') + '</div>' +
     '<div class="settings-actions">' + btn('测试连接', { action: 'test-ai', variant: 'ghost', iconName: 'wifi' }) + btn('保存设置', { action: 'save-settings', variant: 'primary', iconName: 'check' }) + '</div>' +
