@@ -7,8 +7,15 @@ public sealed class MemorySecretStore : ISecretStore
     private string? _value;
     public int WriteCount { get; private set; }
     public bool HasSecret => !string.IsNullOrEmpty(_value);
-    public string? Read() => _value;
-    public void Write(string? secret) { _value = secret; WriteCount++; }
+    private string? _address;
+    public bool CanUse(Uri endpoint) => HasSecret && _address == endpoint.AbsoluteUri;
+    public string? Read(Uri endpoint) => CanUse(endpoint) ? _value : null;
+    public void Write(Uri endpoint, string secret)
+    {
+        _address = endpoint.AbsoluteUri;
+        _value = secret;
+        WriteCount++;
+    }
     public void Clear() => _value = null;
 }
 

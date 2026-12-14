@@ -23,8 +23,10 @@ public class HttpAiClientTests
     {
         private string? _value = "test-key";
         public bool HasSecret => !string.IsNullOrEmpty(_value);
-        public string? Read() => _value;
-        public void Write(string? secret) => _value = secret;
+        private string _endpoint = "https://api.example.com/v1/chat/completions";
+        public bool CanUse(Uri endpoint) => HasSecret && endpoint.AbsoluteUri == _endpoint;
+        public string? Read(Uri endpoint) => CanUse(endpoint) ? _value : null;
+        public void Write(Uri endpoint, string secret) { _value = secret; _endpoint = endpoint.AbsoluteUri; }
         public void Clear() => _value = null;
     }
 
@@ -125,6 +127,31 @@ public class HttpAiClientTests
 
         using (var client = Make(new StubHandler(() => Json("{\"choices\":[{\"message\":{\"content\":\"  \"}}]}"))))
             Assert.Equal(AiFailure.InvalidResponse, (await client.CompleteAsync(Prompt(), CancellationToken.None)).Failure);
+    }
+
+    [Theory]
+    [InlineData("https://example.invalid/v1")]
+    [InlineData("https://api.example.com/other")]
+    [InlineData("https://api.example.com:8443/v1")]
+    public async Task DifferentTargetMakesNoNetworkCall(string address)
+    {
+        var handler = new StubHandler(() => Json("{}"));
+        using var client = Make(handler);
+        var result = await client.CompleteAsync(Prompt() with { BaseUrl = address }, CancellationToken.None);
+        Assert.Equal(AiFailure.NotConfigured, result.Failure);
+        Assert.Null(handler.LastRequest);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("{\"choices\":[null]}")]
+    [InlineData("{\"choices\":[{\"message\":{\"content\":{}}}]}")]
+    public async Task UnexpectedJsonTypesReturnAnErrorWithoutThrowing(string body)
+    {
+        using var client = Make(new StubHandler(() => Json(body)));
+        var result = await client.CompleteAsync(Prompt(), CancellationToken.None);
+        Assert.Equal(AiFailure.InvalidResponse, result.Failure);
     }
 
     [Fact]

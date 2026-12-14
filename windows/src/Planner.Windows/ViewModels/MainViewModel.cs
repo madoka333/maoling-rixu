@@ -41,6 +41,7 @@ public sealed partial class MainViewModel : ObservableObject
         _session = session;
         _secrets = secrets;
         _decisions = new DecisionService(session, aiClient, secrets);
+        _aiSettings = new AiSettingsService(session, secrets);
         _plans = new PlanService(session);
         _memos = new MemoService(session);
         _courses = new CourseService(session);
@@ -75,9 +76,10 @@ public sealed partial class MainViewModel : ObservableObject
 
         GoAiCommand = new RelayCommand(() => Navigate("ai"));
         SaveAiConfigCommand = new RelayCommand(SaveAiConfig);
-        ClearAiKeyCommand = new RelayCommand(() => { _secrets.Clear(); AiKey = string.Empty; NotifyAi(); });
-        TestConnectionCommand = new AsyncRelayCommand(TestConnectionAsync, () => AiConfigured, ex => MessageBox.Show(ex.Message, "猫铃日序"));
-        GenerateDecisionCommand = new AsyncRelayCommand(GenerateDecisionAsync, () => AiConfigured, ex => MessageBox.Show(ex.Message, "猫铃日序"));
+        ClearAiKeyCommand = new RelayCommand(ClearAiKey);
+        CancelAiCommand = new RelayCommand(CancelAi);
+        TestConnectionCommand = new AsyncRelayCommand(() => RunAiAsync(test: true), () => CanSend, ReportAiError);
+        GenerateDecisionCommand = new AsyncRelayCommand(() => RunAiAsync(test: false), () => CanSend && HasAiPlans, ReportAiError);
         ApplyDecisionCommand = new RelayCommand(ApplyDecision);
         UndoApplyCommand = new RelayCommand(UndoApply);
         _termStartDraft = session.State.Term?.StartDate ?? string.Empty;
@@ -122,6 +124,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand GoAiCommand { get; }
     public ICommand SaveAiConfigCommand { get; }
     public ICommand ClearAiKeyCommand { get; }
+    public ICommand CancelAiCommand { get; }
     public ICommand TestConnectionCommand { get; }
     public ICommand GenerateDecisionCommand { get; }
     public ICommand ApplyDecisionCommand { get; }
@@ -214,6 +217,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (version != _session.Version)
         {
+            CancelAi();
             AiBaseUrl = _session.State.Settings.ApiBaseUrl;
             AiModel = _session.State.Settings.Model;
             AiKey = string.Empty;
@@ -322,198 +326,6 @@ public sealed partial class MainViewModel : ObservableObject
         SetUndo("已删除备忘");
         Refresh();
     }
-
-    // ---- AI ----
-
-    private string _aiBaseUrlDraft = string.Empty;
-    private string _aiModelDraft = string.Empty;
-    private string _aiKeyDraft = string.Empty;
-    private string _aiStatus = string.Empty;
-    private string? _applyUndoToken;
-
-    public string AiBaseUrl
-    {
-        get => _aiBaseUrlDraft;
-        set
-        {
-            if (Set(ref _aiBaseUrlDraft, value)) AiKey = string.Empty;
-        }
-    }
-
-    public string AiModel
-    {
-        get => _aiModelDraft;
-        set => Set(ref _aiModelDraft, value);
-    }
-
-    /// <summary>只用于输入新 Key；不从密钥库回读，不显示掩码。</summary>
-    public string AiKey
-    {
-        get => _aiKeyDraft;
-        set => Set(ref _aiKeyDraft, value);
-    }
-
-    public string AiStatus { get => _aiStatus; private set => Set(ref _aiStatus, value); }
-
-    public bool AiConfigured => _session.State.Settings.ApiBaseUrl.Length > 0
-                                && _session.State.Settings.Model.Length > 0
-                                && _secrets.HasSecret;
-
-    public string AiKeyState => _secrets.HasSecret ? "已保存（本机 DPAPI 加密）" : "未设置";
-
-    public bool HasDecision => LatestDecision is not null;
-    public string DecisionVerdict => LatestDecision?.Verdict ?? string.Empty;
-    public string DecisionSummary => LatestDecision?.Summary ?? string.Empty;
-    public string DecisionMeta => LatestDecision is null
-        ? string.Empty
-        : "生成于 " + DateTimeOffset.FromUnixTimeMilliseconds(LatestDecision.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm")
-          + " · " + LatestDecision.Model
-          + (LatestDecision.AppliedAt is null ? string.Empty : " · 已应用");
-    public string DecisionOrderText
-    {
-        get
-        {
-            var decision = LatestDecision;
-            if (decision is null || decision.Order.Count == 0) return "没有时间调整建议。";
-            if (decision.AppliedAt is not null) return "调整已写入计划，可在今日或计划中查看。";
-            var preview = _decisions.Preview(decision);
-            var lines = new List<string>(preview.Details);
-            if (preview.Skipped > 0)
-                lines.Add($"保留原安排或跳过 {preview.Skipped} 项（包含已完成、重复或已移除的计划）。");
-            if (preview.Conflicts.Count > 0)
-            {
-                lines.Add("\n时间重叠");
-                lines.AddRange(preview.Conflicts);
-            }
-            return string.Join("\n", lines);
-        }
-    }
-
-    public bool HasApplyUndo => _decisions.CanUndo(_applyUndoToken);
-    public bool CanApplyDecision => LatestDecision is { AppliedAt: null } decision
-        && _decisions.Preview(decision).Changes.Count > 0;
-
-    private Decision? LatestDecision => _session.State.Decisions.FirstOrDefault();
-
-    private void NotifyAi()
-    {
-        OnPropertyChanged(nameof(AiConfigured));
-        OnPropertyChanged(nameof(AiKeyState));
-        OnPropertyChanged(nameof(HasDecision));
-        OnPropertyChanged(nameof(DecisionVerdict));
-        OnPropertyChanged(nameof(DecisionSummary));
-        OnPropertyChanged(nameof(DecisionMeta));
-        OnPropertyChanged(nameof(DecisionOrderText));
-        OnPropertyChanged(nameof(HasApplyUndo));
-        OnPropertyChanged(nameof(CanApplyDecision));
-        if (HasNotice && _noticeVersion != _session.Version) DismissNotice();
-        (TestConnectionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
-        (GenerateDecisionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
-    }
-
-    private void SaveAiConfig()
-    {
-        var url = AiBaseUrl.Trim();
-        var model = AiModel.Trim();
-        if (_secrets.HasSecret && !string.Equals(url, _session.State.Settings.ApiBaseUrl, StringComparison.Ordinal))
-        {
-            AiStatus = "换用其他地址前，请先清除原密钥，再输入新密钥并保存。";
-            return;
-        }
-        if (AiKey.Any(c => c is '\r' or '\n')) { AiStatus = "密钥中不能包含换行。"; return; }
-        var save = _session.Commit(state =>
-        {
-            state.Settings.ApiBaseUrl = url;
-            state.Settings.Model = model;
-        });
-        if (!save.Ok) { ShowError(save); return; }
-        if (!string.IsNullOrWhiteSpace(AiKey)) { _secrets.Write(AiKey.Trim()); AiKey = string.Empty; }
-        AiStatus = "配置已保存。";
-        NotifyAi();
-    }
-
-    private async Task TestConnectionAsync()
-    {
-        AiStatus = "正在测试连接…";
-        var result = await _decisions.TestConnectionAsync(CancellationToken.None);
-        AiStatus = result.Ok ? "连接成功 · " + result.Completion!.Model : "连接失败：" + DescribeAiFailure(result.Failure);
-    }
-
-    private async Task GenerateDecisionAsync()
-    {
-        AiStatus = "正在生成建议…";
-        try
-        {
-            var outcome = await _decisions.GenerateAsync("req-" + Guid.NewGuid().ToString("N")[..8],
-                DateOnly.FromDateTime(DateTime.Now), _session.Version, CancellationToken.None);
-            AiStatus = outcome.Ok ? "建议已生成。确认时间后再应用。" : "生成失败：" + DescribeAiFailure(outcome.Failure);
-        }
-        finally
-        {
-            NotifyAi();
-        }
-    }
-
-    private void ApplyDecision()
-    {
-        var decision = LatestDecision;
-        if (decision is null || decision.AppliedAt is not null) return;
-        var version = _session.Version;
-        var preview = _decisions.Preview(decision);
-        var overlaps = preview.Conflicts.Count > 0;
-        if (overlaps)
-        {
-            var example = string.Join("\n", preview.Conflicts.Take(3));
-            var more = preview.Conflicts.Count > 3 ? "\n完整预览可在建议下方查看。" : "";
-            var message = $"{example}{more}\n\n仍要应用这 {preview.Changes.Count} 项调整吗？";
-            if (MessageBox.Show(message, "时间重叠", MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        }
-        var outcome = _decisions.Apply(decision.Id, overlaps, version);
-        if (!outcome.Ok)
-        {
-            AiStatus = outcome.Detail switch
-            {
-                "apply.stale" or "apply.conflicts" => "安排已变化，请重新查看时间后再应用。",
-                "apply.nothing" => "没有可应用的调整。",
-                _ => "无法保存调整，请检查文件状态。"
-            };
-            NotifyAi();
-            return;
-        }
-        _applyUndoToken = outcome.UndoToken;
-        AiStatus = $"已应用 {preview.Changes.Count} 项调整。下次修改前可以撤回。";
-        Refresh();
-    }
-
-    private void UndoApply()
-    {
-        if (_applyUndoToken is null) return;
-        var outcome = _decisions.Undo(_applyUndoToken);
-        if (!outcome.Ok)
-        {
-            AiStatus = outcome.Detail == "undo.expired" ? "已有新的修改，保留了最新安排。" : "撤回未保存，请重试。";
-            NotifyAi();
-            return;
-        }
-        _applyUndoToken = null;
-        AiStatus = "已撤回上次应用。";
-        Refresh();
-    }
-
-    private static string DescribeAiFailure(AiFailure failure) => failure switch
-    {
-        AiFailure.NotConfigured => "尚未配置服务地址、模型或 Key",
-        AiFailure.Unauthorized => "Key 无效或没有权限（401）",
-        AiFailure.RateLimited => "被限流（429），请稍后再试；不会自动重试",
-        AiFailure.Timeout => "请求超时；不会自动重试",
-        AiFailure.Network => "网络不可达",
-        AiFailure.ServerError => "服务端错误",
-        AiFailure.Oversize => "响应过大被拒绝",
-        AiFailure.InvalidResponse => "返回内容不符合约定结构",
-        AiFailure.Cancelled => "请求已取消或内容已变化",
-        _ => failure.ToString()
-    };
 
     // ---- 课表与学期 ----
 
