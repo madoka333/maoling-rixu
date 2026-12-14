@@ -39,7 +39,8 @@ export function topbar(ctx) {
     '<a class="brand" href="#/today" aria-label="' + BRAND_NAME + '首页"><span class="brand-seal">' + BRAND_MARK + '</span>' +
     '<span class="brand-name">' + BRAND_NAME + '</span><span class="brand-sub">' + BRAND_SUB + '</span></a>' +
     '<div class="topbar-right">' +
-    '<a class="ai-chip ' + tone + '" href="#/ai" aria-label="AI 裁决状态：' + esc(label) + '"><span class="dot"></span>' + esc(label) + '</a>' +
+    (configured ? '<a class="ai-chip ' + tone + '" href="#/ai" aria-label="AI 服务状态，' + esc(label) + '"><span class="dot"></span>' + esc(label) + '</a>' : '') +
+    '<a class="home-settings" href="#/settings" aria-label="设置">' + icon('settings', 19) + '</a>' +
     '<a class="btn btn-sm" href="#/more" aria-label="更多功能" title="更多功能">更多</a>' +
     '</div></div></header>';
 }
@@ -48,7 +49,7 @@ const NAV = [
   ['today', '今日', 'today'],
   ['plans', '计划', 'plans'],
   ['memos', '备忘', 'memos'],
-  ['ai', '裁决', 'ai']
+  ['ai', 'AI 建议', 'ai']
 ];
 
 export function bottomNav(route) {
@@ -80,7 +81,8 @@ export function sideRail(ctx) {
     '<div class="rail-meta"><span>TODAY</span><b>' + stampDate(date).slice(5) + '</b></div>' +
     '<nav class="rail-nav">' + links + '</nav>' +
     '<button type="button" class="rail-capture" data-action="capture">' + icon('plus', 18) + '<span>记录</span></button>' +
-    '<div class="rail-foot"><a class="rail-ai ' + (!configured ? '' : ctx.ui.aiError ? 'error' : 'ready') + '" href="#/ai"><span class="dot"></span>' + esc(aiLabel) + '</a>' +
+    '<div class="rail-foot">' + (configured ? '<a class="rail-ai ' + (ctx.ui.aiError ? 'error' : 'ready') + '" href="#/ai"><span class="dot"></span>' + esc(aiLabel) + '</a>' : '') +
+    '<a class="rail-settings" href="#/settings" aria-label="设置">' + icon('settings', 17) + ' 设置</a>' +
     '<a class="rail-settings" href="#/more" aria-label="更多功能">更多</a></div></aside>';
 }
 
