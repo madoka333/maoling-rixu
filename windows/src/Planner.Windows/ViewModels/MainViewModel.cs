@@ -9,7 +9,12 @@ using Planner.Windows.Common;
 
 namespace Planner.Windows.ViewModels;
 
-public sealed record PlanRow(string Id, string When, string Title, string Meta, bool Done, bool Active);
+public sealed record PlanRow(string Id, string When, string Title, string Meta, bool Done, bool Active,
+    bool CanCheck = true)
+{
+    public string ToggleLabel => !CanCheck ? "非今日" : Done ? "恢复" : "完成";
+    public string ToggleHint => !CanCheck ? "今天没有这项重复计划" : Done ? "恢复为待办" : "标记完成";
+}
 
 public sealed record CourseRow(string Id, string When, string Title, string Meta);
 
@@ -29,6 +34,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string _memoSearch = string.Empty;
     private string? _undoLabel;
     private Action? _undoAction;
+    private string _noticeVersion = string.Empty;
 
     public MainViewModel(StateSession session, ISecretStore secrets, IAiClient aiClient)
     {
@@ -51,7 +57,8 @@ public sealed partial class MainViewModel : ObservableObject
         UndoCommand = new RelayCommand(Undo);
         ExportBackupCommand = new RelayCommand(ExportBackup);
         ImportBackupCommand = new RelayCommand(ImportBackup);
-        RefreshCommand = new RelayCommand(Refresh);
+        RefreshCommand = new RelayCommand(Reload);
+        DismissNoticeCommand = new RelayCommand(DismissNotice);
         GoTodayCommand = new RelayCommand(() => Navigate("today"));
         GoPlansCommand = new RelayCommand(() => Navigate("plans"));
         GoMemosCommand = new RelayCommand(() => Navigate("memos"));
@@ -98,6 +105,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ICommand DeleteMemoCommand { get; }
     public ICommand UndoCommand { get; }
     public ICommand RefreshCommand { get; }
+    public ICommand DismissNoticeCommand { get; }
     public ICommand GoTodayCommand { get; }
     public ICommand GoPlansCommand { get; }
     public ICommand GoMemosCommand { get; }
@@ -154,14 +162,29 @@ public sealed partial class MainViewModel : ObservableObject
     public string? UndoLabel
     {
         get => _undoLabel;
-        private set { Set(ref _undoLabel, value); OnPropertyChanged(nameof(HasUndo)); }
+        private set { Set(ref _undoLabel, value); OnPropertyChanged(nameof(HasUndo)); OnPropertyChanged(nameof(HasNotice)); }
     }
 
-    public bool HasUndo => !string.IsNullOrEmpty(UndoLabel);
+    public bool HasNotice => !string.IsNullOrEmpty(UndoLabel);
+    public bool HasUndo => HasNotice && _undoAction is not null && _noticeVersion == _session.Version;
+    public bool HasTimeline => Timeline.Count > 0;
+    public bool PlansEmpty => AllPlans.Count == 0;
+    public bool MemosEmpty => Memos.Count == 0;
+    public string MemoPlaceholder => string.IsNullOrWhiteSpace(MemoSearch) ? "还没有备忘。把想到的事记下来吧。" : "没有匹配的备忘，试试其他关键词。";
+    public bool CoursesEmpty => CourseRows.Count == 0;
+    public string TodayDate { get; private set; } = "";
+    public string TodayProgress { get; private set; } = "";
+    public string NextLabel { get; private set; } = "";
+    public string NextTitle { get; private set; } = "";
+    public string NextDetail { get; private set; } = "";
+    public PlanRow? NextPlan { get; private set; }
+    public bool HasNext => NextPlan is not null;
+    public int CompletionPercent { get; private set; }
+    private DateTime _lastRefresh;
+    private DateTime _nextTransition;
     public bool HasOverdue => Overdue.Count > 0;
     public bool HasUnscheduled => Unscheduled.Count > 0;
     public bool HasTodayCourses => TodayCourses.Count > 0;
-    public bool IsEmptyToday => Timeline.Count == 0 && Overdue.Count == 0 && Unscheduled.Count == 0;
 
     public void Navigate(string route)
     {
@@ -176,107 +199,35 @@ public sealed partial class MainViewModel : ObservableObject
             "ai" => "AI 建议",
             _ => "今日"
         };
-        _termStartDraft = _session.State.Term?.StartDate ?? string.Empty;
-        _termWeeksDraft = _session.State.Term?.TotalWeeks.ToString() ?? string.Empty;
         NotifySettings();
         Refresh();
     }
 
-    public void Refresh()
+    private void Reload()
     {
-        var now = DateTime.Now;
-        var projection = _today.For(DateOnly.FromDateTime(now), now);
-
-        Timeline.Clear();
-        foreach (var item in projection.Timeline) Timeline.Add(ToRow(item));
-        Overdue.Clear();
-        foreach (var item in projection.Overdue) Overdue.Add(ToRow(item));
-        Unscheduled.Clear();
-        foreach (var plan in projection.Unscheduled) Unscheduled.Add(PlanRowOf(plan, false, false));
-
-        TodayCourses.Clear();
-        var schedule = _session.State.CourseSchedule;
-        foreach (var course in projection.Courses)
+        var version = _session.Version;
+        var result = _session.Reload();
+        if (!result.IsValid && !(result.Status == StateLoadStatus.Missing && version.Length == 0))
         {
-            var slot = schedule is null ? null : CourseScheduleResolver.Resolve(course, projection.Date, schedule);
-            var when = slot?.Start is not null
-                ? slot.Start.Value.ToString("HH:mm") + "–" + (slot.End?.ToString("HH:mm") ?? "?")
-                : course.StartPeriod is not null ? "第 " + course.StartPeriod + "–" + course.EndPeriod + " 节" : "待排";
-            TodayCourses.Add(when + " · " + course.Title + (course.Location.Length > 0 ? " · " + course.Location : string.Empty));
+            MessageBox.Show("暂时无法读取最新数据。窗口中的内容已保留，请检查本机文件。", "猫铃日序");
+            return;
         }
-
-        CourseRows.Clear();
-        var term = _session.State.Term;
-        foreach (var course in _courses.All())
+        if (version != _session.Version)
         {
-            var day = course.Weekday is null ? "未定" : "周" + "一二三四五六日"[(course.Weekday.Value - 1) % 7];
-            string when;
-            if (course.TimeMode == "periods" && course.StartPeriod is not null)
-                when = "第 " + course.StartPeriod + "–" + course.EndPeriod + " 节";
-            else if (course.TimeMode == "fixed" && course.Start is not null)
-                when = course.Start + " · " + course.DurationMin + " 分钟";
-            else when = "待排";
-            var weeks = course.Weeks.Count == 0 ? "全学期"
-                : course.Weeks.Count > 6 ? "第 " + course.Weeks[0] + "–" + course.Weeks[^1] + " 周"
-                : "第 " + string.Join(",", course.Weeks) + " 周";
-            var meta = string.Join(" · ", new[] { when, weeks, course.Location.Length > 0 ? course.Location : null }.Where(x => x is not null));
-            CourseRows.Add(new CourseRow(course.Id, day, course.Title, meta));
+            AiBaseUrl = _session.State.Settings.ApiBaseUrl;
+            AiModel = _session.State.Settings.Model;
+            AiKey = string.Empty;
+            _termStartDraft = _session.State.Term?.StartDate ?? string.Empty;
+            _termWeeksDraft = _session.State.Term?.TotalWeeks.ToString() ?? string.Empty;
+            NotifySettings();
+            if ((IsCourses && !TimetableEnabled) || (IsAi && !AiConfigured)) Navigate("today");
         }
-
-        AllPlans.Clear();
-        foreach (var plan in _plans.OpenPlans().Concat(_session.State.Plans.Where(p => p.Status == "done").OrderByDescending(p => p.UpdatedAt)))
-            AllPlans.Add(PlanRowOf(plan, plan.Status == "done", false));
-
-        RefreshMemos();
-        Summary = "待办 " + projection.OpenCount + " 件 · 计划 " + _session.State.Plans.Count + " · 备忘 " + _session.State.Memos.Count;
-        OnPropertyChanged(nameof(HasOverdue));
-        OnPropertyChanged(nameof(HasUnscheduled));
-        OnPropertyChanged(nameof(HasTodayCourses));
-        OnPropertyChanged(nameof(IsEmptyToday));
-        OnPropertyChanged(nameof(Version));
-        OnPropertyChanged(nameof(BackupSummary));
-        NotifyAi();
+        Refresh();
     }
-
-    private void RefreshMemos()
-    {
-        Memos.Clear();
-        foreach (var memo in _memos.Query(MemoSearch)) Memos.Add(MemoRowOf(memo));
-    }
-
-    private static PlanRow ToRow(TodayItem item)
-    {
-        var occurrence = item.Occurrence;
-        var meta = string.Join(" · ", new[]
-        {
-            occurrence.DurationMin is null ? null : occurrence.DurationMin + " 分钟",
-            occurrence.Repeat == "none" ? null : occurrence.Repeat == "daily" ? "每天" : "每周",
-            occurrence.Priority == "high" ? "高优先" : occurrence.Priority == "low" ? "低优先" : null
-        }.Where(x => x is not null));
-        return PlanRowOf(occurrence, item.Done, item.Active, meta);
-    }
-
-    private static PlanRow PlanRowOf(Plan plan, bool done, bool active, string? meta = null)
-    {
-        var when = PlanSchedule.IsScheduled(plan) ? plan.Date + " " + plan.Start : "无规划";
-        if (meta is null)
-        {
-            meta = string.Join(" · ", new[]
-            {
-                plan.DurationMin is null ? null : plan.DurationMin + " 分钟",
-                plan.Repeat == "none" ? null : plan.Repeat == "daily" ? "每天" : "每周",
-                plan.Priority == "high" ? "高优先" : plan.Priority == "low" ? "低优先" : null
-            }.Where(x => x is not null));
-        }
-        return new PlanRow(plan.Id, when, plan.Title, meta, done, active);
-    }
-
-    private static MemoRow MemoRowOf(Memo memo) => new(memo.Id, memo.Body, memo.Pinned,
-        DateTimeOffset.FromUnixTimeMilliseconds(memo.UpdatedAt).ToLocalTime().ToString("MM-dd HH:mm"));
 
     private void CreatePlan()
     {
-        var editor = new Views.PlanEditorWindow(null);
+        var editor = new Views.PlanEditorWindow(null) { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true || editor.Result is null) return;
         var result = _plans.Create(editor.Result);
         if (!result.Ok) { ShowError(result); return; }
@@ -289,7 +240,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (row is null) return;
         var plan = _session.State.Plans.FirstOrDefault(p => p.Id == row.Id);
         if (plan is null) return;
-        var editor = new Views.PlanEditorWindow(plan);
+        var editor = new Views.PlanEditorWindow(plan) { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true || editor.Result is null) return;
         var result = _plans.Update(row.Id, editor.Result);
         if (!result.Ok) { ShowError(result); return; }
@@ -299,10 +250,24 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void TogglePlan(PlanRow? row)
     {
-        if (row is null) return;
-        var result = _plans.ToggleDone(row.Id, DateOnly.FromDateTime(DateTime.Now));
+        if (row is null || !row.CanCheck) return;
+        if (_lastRefresh.Date != DateTime.Today)
+        {
+            Refresh();
+            _noticeVersion = _session.Version;
+            _undoAction = null;
+            UndoLabel = "日期已更新，请重新核对要完成的计划。";
+            return;
+        }
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var plan = _session.State.Plans.FirstOrDefault(p => p.Id == row.Id);
+        if (plan is null || PlanSchedule.IsDoneOn(plan, today) != row.Done) { Refresh(); return; }
+        if (!row.Done && PlanSchedule.StartDate(plan) is { } date && date > today &&
+            MessageBox.Show($"「{plan.Title}」安排在 {date:yyyy-MM-dd}。确定提前完成吗？", "提前完成",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        var result = _plans.ToggleDone(row.Id, today);
         if (!result.Ok) { ShowError(result); return; }
-        SetUndo(row.Done ? "已标记未完成" : "已完成");
+        SetUndo((row.Done ? "已恢复「" : "已完成「") + row.Title + "」");
         Refresh();
     }
 
@@ -313,18 +278,13 @@ public sealed partial class MainViewModel : ObservableObject
         if (plan is null) return;
         var result = _plans.Remove(row.Id);
         if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已删除「" + plan.Title + "」", () =>
-        {
-            var restore = _session.Commit(state => state.Plans.Add(plan));
-            if (!restore.Ok) ShowError(restore);
-            Refresh();
-        });
+        SetUndo("已删除「" + plan.Title + "」");
         Refresh();
     }
 
     private void CreateMemo()
     {
-        var editor = new Views.MemoEditorWindow(null);
+        var editor = new Views.MemoEditorWindow(null) { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true) return;
         var result = _memos.Create(editor.Body, editor.Pinned);
         if (!result.Ok) { ShowError(result); return; }
@@ -337,7 +297,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (row is null) return;
         var memo = _session.State.Memos.FirstOrDefault(m => m.Id == row.Id);
         if (memo is null) return;
-        var editor = new Views.MemoEditorWindow(memo);
+        var editor = new Views.MemoEditorWindow(memo) { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true) return;
         var result = _memos.Update(row.Id, editor.Body, editor.Pinned);
         if (!result.Ok) { ShowError(result); return; }
@@ -350,6 +310,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (row is null) return;
         var result = _memos.TogglePin(row.Id);
         if (!result.Ok) { ShowError(result); return; }
+        SetUndo(row.Pinned ? "已取消置顶" : "备忘已置顶");
         Refresh();
     }
 
@@ -360,12 +321,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (memo is null) return;
         var result = _memos.Remove(row.Id);
         if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已删除备忘", () =>
-        {
-            var restore = _session.Commit(state => state.Memos.Add(memo));
-            if (!restore.Ok) ShowError(restore);
-            Refresh();
-        });
+        SetUndo("已删除备忘");
         Refresh();
     }
 
@@ -452,6 +408,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(DecisionOrderText));
         OnPropertyChanged(nameof(HasApplyUndo));
         OnPropertyChanged(nameof(CanApplyDecision));
+        if (HasNotice && _noticeVersion != _session.Version) DismissNotice();
         (TestConnectionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (GenerateDecisionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
@@ -581,19 +538,19 @@ public sealed partial class MainViewModel : ObservableObject
     public string ScheduleMode
     {
         get => _session.State.CourseSchedule?.Mode ?? "auto";
-        set { UpdateSchedule(mode: value); }
+        set { if (!string.IsNullOrEmpty(value) && value != ScheduleMode) UpdateSchedule(mode: value); }
     }
 
     public string SummerStart
     {
         get => _session.State.CourseSchedule?.SummerStart ?? "05-01";
-        set { UpdateSchedule(summerStart: value); }
+        set { if (value != SummerStart) UpdateSchedule(summerStart: value); }
     }
 
     public string WinterStart
     {
         get => _session.State.CourseSchedule?.WinterStart ?? "10-01";
-        set { UpdateSchedule(winterStart: value); }
+        set { if (value != WinterStart) UpdateSchedule(winterStart: value); }
     }
 
     public string ScheduleSummary
@@ -608,6 +565,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    public string TimetableAction => TimetableEnabled ? "关闭课表" : "开启课表";
     public string TimetableStatus => TimetableEnabled ? "课表已开启" : "课表已关闭（数据保留）";
 
     private void UpdateSchedule(string? mode = null, string? summerStart = null, string? winterStart = null)
@@ -622,14 +580,17 @@ public sealed partial class MainViewModel : ObservableObject
             Summer = current.Summer
         };
         var result = _courses.SetSchedule(next);
-        if (!result.Ok) { ShowError(result); return; }
+        if (!result.Ok) { ShowError(result); NotifySettings(); return; }
+        SetUndo("作息已更新");
         NotifySettings();
+        Refresh();
     }
 
     private void NotifySettings()
     {
         OnPropertyChanged(nameof(TimetableEnabled));
         OnPropertyChanged(nameof(TimetableStatus));
+        OnPropertyChanged(nameof(TimetableAction));
         OnPropertyChanged(nameof(TermStart));
         OnPropertyChanged(nameof(TermWeeks));
         OnPropertyChanged(nameof(ScheduleMode));
@@ -646,6 +607,8 @@ public sealed partial class MainViewModel : ObservableObject
         var weeks = int.TryParse(TermWeeks, out var value) ? value : 0;
         var result = _courses.SetTerm(TermStart.Trim(), weeks);
         if (!result.Ok) { ShowError(result); return; }
+        TermStart = _session.State.Term!.StartDate;
+        TermWeeks = _session.State.Term.TotalWeeks.ToString();
         SetUndo("学期已更新");
         NotifySettings();
         Refresh();
@@ -655,6 +618,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var result = _courses.SetTimetableEnabled(!TimetableEnabled);
         if (!result.Ok) { ShowError(result); return; }
+        SetUndo(TimetableEnabled ? "已开启课表" : "已关闭课表，课程数据保留");
         NotifySettings();
         if (!TimetableEnabled && Route == "courses") Navigate("today");
         Refresh();
@@ -663,7 +627,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void CreateCourse()
     {
         if (_session.State.Term is null) { MessageBox.Show("请先在设置里填学期开始日期与总周数。", "猫铃日序"); return; }
-        var editor = new Views.CourseEditorWindow(null, _session.State.Term.TotalWeeks);
+        var editor = new Views.CourseEditorWindow(null, _session.State.Term.TotalWeeks) { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true || editor.Result is null) return;
         var result = _courses.Create(editor.Result);
         if (!result.Ok) { ShowError(result); return; }
@@ -676,7 +640,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (row is null) return;
         var course = _session.State.Courses.FirstOrDefault(c => c.Id == row.Id);
         if (course is null) return;
-        var editor = new Views.CourseEditorWindow(course, _session.State.Term?.TotalWeeks ?? 20);
+        var editor = new Views.CourseEditorWindow(course, _session.State.Term?.TotalWeeks ?? 20) { Owner = Application.Current.MainWindow };
         if (editor.ShowDialog() != true || editor.Result is null) return;
         var result = _courses.Update(row.Id, editor.Result);
         if (!result.Ok) { ShowError(result); return; }
@@ -691,12 +655,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (course is null) return;
         var result = _courses.Remove(row.Id);
         if (!result.Ok) { ShowError(result); return; }
-        SetUndo("已删除「" + course.Title + "」", () =>
-        {
-            var restore = _courses.RestoreCourses(new[] { course });
-            if (!restore.Ok) ShowError(restore);
-            Refresh();
-        });
+        SetUndo("已删除「" + course.Title + "」");
         Refresh();
     }
 
@@ -725,16 +684,10 @@ public sealed partial class MainViewModel : ObservableObject
     private void ClearCourses()
     {
         if (_session.State.Courses.Count == 0) return;
-        if (MessageBox.Show("清空全部课程？可在下方撤销一次。", "猫铃日序", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show("清空全部课程？下次修改前可以撤回。", "猫铃日序", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         var result = _courses.ClearCourses();
         if (!result.Ok) { ShowError(result); return; }
-        var backup = _courses.LastCleared;
-        SetUndo("已清空课程", () =>
-        {
-            var restore = _courses.RestoreCourses(backup);
-            if (!restore.Ok) ShowError(restore);
-            Refresh();
-        });
+        SetUndo("已清空课程");
         Refresh();
     }
 
@@ -748,17 +701,43 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void SetUndo(string label, Action? action = null)
     {
+        _noticeVersion = _session.Version;
+        _undoAction = action ?? (_session.HasPrevious ? RestorePrevious : null);
         UndoLabel = label;
-        _undoAction = action;
+    }
+
+    private void DismissNotice()
+    {
+        _undoAction = null;
+        UndoLabel = null;
+    }
+
+    private void RestorePrevious()
+    {
+        var term = _session.State.Term;
+        var result = _session.UndoLast(_noticeVersion);
+        var wasTermChange = term?.StartDate != _session.State.Term?.StartDate || term?.TotalWeeks != _session.State.Term?.TotalWeeks;
+        if (!result.Ok)
+        {
+            ShowError(result);
+            if (result.Status == SaveStatus.PersistFailed) SetUndo("撤回没有保存，可重试。");
+            return;
+        }
+        if (wasTermChange)
+        {
+            _termStartDraft = _session.State.Term?.StartDate ?? string.Empty;
+            _termWeeksDraft = _session.State.Term?.TotalWeeks.ToString() ?? string.Empty;
+        }
+        NotifySettings();
+        if (IsCourses && !TimetableEnabled) Navigate("today");
+        else Refresh();
     }
 
     private void Undo()
     {
-        if (_undoAction is null) { UndoLabel = null; return; }
-        var action = _undoAction;
-        _undoAction = null;
-        UndoLabel = null;
-        action();
+        var action = HasUndo ? _undoAction : null;
+        DismissNotice();
+        action?.Invoke();
     }
 
     private void ShowError(SaveResult result)
@@ -766,7 +745,14 @@ public sealed partial class MainViewModel : ObservableObject
         var message = result.Status switch
         {
             SaveStatus.Conflict => "数据已被其他窗口修改，请刷新后重试",
-            SaveStatus.InvalidCandidate => "内容不符合规则：" + result.Detail,
+            SaveStatus.InvalidCandidate => result.Detail switch
+            {
+                "term.startDate" => "请用年-月-日填写学期开始日期，例如 2026-09-07。",
+                "term.startNotMonday" => "学期的第一天应当是周一。",
+                "term.totalWeeks" => $"总周数应为 1–{StateValidator.MaxWeeks} 的整数。",
+                "plan.notDueToday" => "今天没有这项重复计划，请核对日期。",
+                _ => "请检查填写的内容。" + result.Detail
+            },
             SaveStatus.BlockedByUnreadableState => "本地数据不可读，已停止写入",
             SaveStatus.PersistFailed => "写入失败，原数据未改动",
             _ => result.Detail ?? "未知错误"
@@ -775,4 +761,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 }
 
-public sealed record MemoRow(string Id, string Body, bool Pinned, string When);
+public sealed record MemoRow(string Id, string Body, bool Pinned, string When)
+{
+    public string PinLabel => Pinned ? "取消置顶" : "置顶";
+}
