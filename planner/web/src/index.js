@@ -1,3 +1,4 @@
+import { createStorage } from './core/storage.js';
 import { createStore } from './core/store.js';
 import { createPlans } from './domain/plans.js';
 import { createMemos } from './domain/memos.js';
@@ -17,15 +18,15 @@ import { createRoutines } from './domain/routines.js';
 import { createSmallSteps } from './domain/small-steps.js';
 import { createObjectives } from './domain/objectives.js';
 export function createRixu({ storage, clock = Date.now, post, host = globalThis } = {}) {
-  const store = createStore(storage);
+  const store = createStore(storage ?? createStorage(undefined, host));
   const native = !post && host.RixuNative?.postJson ? createNativeTransport(host) : null;
-  const client = createAiClient({ post: post ?? native?.post });
+  const client = createAiClient({ post: post ?? native?.post, nativeCredentials: !!native });
   const decisions = createDecisions(store, clock);
   const ai = createAiService(store, client, decisions, clock);
   const recognizeTimetableImage = createCourseRecognizer(client, () => store.getState().settings);
   return { store, objectives: createObjectives(store, clock), plans: createPlans(store, clock), memos: createMemos(store, clock),
     rewards: createRewards(store, clock), routines: createRoutines(store, clock), steps: createSmallSteps(store, clock),
-    settings: createSettings(store), courses: createCourses(store, clock), decisions, ai, client,
+    settings: createSettings(store, host), courses: createCourses(store, clock), decisions, ai, client,
     importantDays: createImportantDays(store, clock),
     ledger: createLedger(store, clock), recognizeReceipt: createReceiptRecognizer(client, () => store.getState().settings),
     recognizeTimetable(input, options) {

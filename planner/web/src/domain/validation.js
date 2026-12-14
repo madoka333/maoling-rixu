@@ -1,3 +1,4 @@
+import { keyLimit } from '../core/credentials.js';
 import { assert, text } from '../core/errors.js';
 import { startMs, validDate, validTime, nextOccurrence } from '../core/date.js';
 import { validateCourseSchedule } from './course-schedule.js';
@@ -128,7 +129,7 @@ export function settingsFields(input) {
   assert(typeof timetableEnabled === 'boolean', '课表开关无效');
   const s = {
     apiBaseUrl: text(input.apiBaseUrl ?? '', 2048, '服务地址', true),
-    apiKey: text(input.apiKey ?? '', 4096, 'Key', true),
+    apiKey: text(input.apiKey ?? '', keyLimit(input.apiKey), 'Key', true),
     model: text(input.model ?? '', 200, '模型', true), theme: input.theme ?? 'system',
     timetableEnabled,
     reminderEnabled: input.reminderEnabled ?? false,

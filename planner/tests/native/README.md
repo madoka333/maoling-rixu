@@ -13,3 +13,7 @@ Use a JDK and JSON-java 20240303 as the host substitute for Android's `org.json`
 ```
 
 These checks do not replace rendering and interaction tests in an actual launcher.
+
+## Credential envelope
+
+With a JDK on Windows, run `./tests/native/run-credential-tests.ps1`. These offline tests exercise AES-GCM round trips, unique nonces, exact endpoint binding, size limits, and rejection of modified or truncated data. They use temporary keys on the host JVM. On Android, separately verify saving a test credential, restarting, changing the address and clearing it with the real Keystore provider.

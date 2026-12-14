@@ -1,3 +1,4 @@
+import { protectSettings, withoutProvider } from './credentials.js';
 import { assert } from './errors.js';
 import { planFields, memoFields, settingsFields, termFields, courseFields } from '../domain/validation.js';
 import { validateCourseSchedule } from '../domain/course-schedule.js';
@@ -80,18 +81,18 @@ export function parseBackup(json) {
   try { raw = JSON.parse(json); } catch { assert(false, '备份不是有效 JSON'); }
   // A backup never chooses the provider. This also accepts older exports with HTTP endpoints.
   if (raw?.settings && typeof raw.settings === 'object' && !Array.isArray(raw.settings)) {
-    raw.settings = { ...raw.settings, apiKey: '', apiBaseUrl: '', model: '' };
+    raw.settings = withoutProvider(raw.settings);
   }
   return validateState(raw);
 }
 export function exportBackup(state) {
   const clean = validateState(state);
-  Object.assign(clean.settings, { apiKey: '', apiBaseUrl: '', model: '' });
+  clean.settings = withoutProvider(clean.settings);
   const json = JSON.stringify(clean, null, 2);
   assert(json.length <= 5_000_000, '完整备份超过 5 MB，请先保留本机数据并联系维护者处理历史归档；没有删除任何记录');
   return json;
 }
-export function createStorage(getStorage = () => globalThis.localStorage) {
+export function createStorage(getStorage = () => globalThis.localStorage, host = globalThis) {
   return {
     load() {
       try {
@@ -101,26 +102,22 @@ export function createStorage(getStorage = () => globalThis.localStorage) {
     },
     save(state) {
       try {
-        const storage = getStorage(), previous = storage.getItem(STORAGE_KEY);
-        let previousVersion;
-        try { previousVersion = previous && JSON.parse(previous).schemaVersion; } catch { /* Explicit recovery is guarded by the store. */ }
-        if ([1, 2].includes(previousVersion)) {
-          storage.setItem(STORAGE_KEY + '.before-v3', previous);
-          assert(storage.getItem(STORAGE_KEY + '.before-v3') === previous, '升级前备份保存失败');
+        const settings = protectSettings(state.settings, host);
+        const storage = getStorage();
+        let previous;
+        try { previous = JSON.parse(storage.getItem(STORAGE_KEY)); }
+        catch (e) { if (!(e instanceof SyntaxError)) throw e; } // Only confirmed recovery replaces unreadable data.
+        if ([1, 2, 3, 4, 5].includes(previous?.schemaVersion)) {
+          if (previous.settings) previous.settings = withoutProvider(previous.settings);
+          const snapshot = JSON.stringify(previous);
+          for (let version = Math.max(3, previous.schemaVersion + 1); version <= SCHEMA_VERSION; version++) {
+            const key = STORAGE_KEY + '.before-v' + version;
+            storage.setItem(key, snapshot);
+            assert(storage.getItem(key) === snapshot, '升级前备份保存失败');
+          }
         }
-        if ([1, 2, 3].includes(previousVersion)) {
-          storage.setItem(STORAGE_KEY + '.before-v4', previous);
-          assert(storage.getItem(STORAGE_KEY + '.before-v4') === previous, '升级前备份保存失败');
-        }
-        if ([1, 2, 3, 4].includes(previousVersion)) {
-          storage.setItem(STORAGE_KEY + '.before-v5', previous);
-          assert(storage.getItem(STORAGE_KEY + '.before-v5') === previous, '升级前备份保存失败');
-        }
-        if ([1, 2, 3, 4, 5].includes(previousVersion)) {
-          storage.setItem(STORAGE_KEY + '.before-v6', previous);
-          assert(storage.getItem(STORAGE_KEY + '.before-v6') === previous, '升级前备份保存失败');
-        }
-        storage.setItem(STORAGE_KEY, JSON.stringify(state)); return null;
+        storage.setItem(STORAGE_KEY, JSON.stringify({ ...state, settings }));
+        return null;
       }
       catch { return '无法保存到本机，当前修改仅在内存中；请导出备份后重试。'; }
     }
