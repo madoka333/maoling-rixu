@@ -161,3 +161,59 @@ test('AI schedule: retrying a failed undo never overwrites a newer edit', () => 
   assert.equal(app.store.getState(), newer);
   assert.equal(f.disk(), disk);
 });
+
+test('a memo edit shares unrelated immutable data and keeps previous snapshots unchanged', () => {
+  const f = setup(() => 20), { app } = f;
+  f.fail(false);
+  const other = app.memos.create({ body: 'Other' });
+  const before = app.store.getState();
+  app.memos.update('me_original', { pinned: false, body: 'Edited' });
+  const after = app.store.getState();
+  assert.notEqual(after, before);
+  for (const key of Object.keys(before)) {
+    if (key !== 'memos') assert.equal(after[key], before[key], key);
+  }
+  assert.notEqual(after.memos, before.memos);
+  assert.notEqual(after.memos[0], before.memos[0]);
+  assert.equal(after.memos[1], before.memos[1]);
+  assert.equal(before.memos[0].pinned, true);
+  assert.equal(after.memos[0].body, 'Edited');
+  assert.ok(Object.isFrozen(after.memos) && Object.isFrozen(after.memos[0]));
+  const removed = app.memos.remove(other);
+  assert.equal(app.store.getState().memos[0], after.memos[0]);
+  removed.body = 'Restored';
+  app.memos.restore(removed);
+  removed.body = 'Outside change';
+  assert.equal(after.memos[1].body, 'Other');
+  assert.equal(app.store.getState().memos[1].body, 'Restored');
+  assert.deepEqual(JSON.parse(f.disk()).memos, app.store.getState().memos);
+});
+
+test('memo-only updates validate restored data, refuse duplicate IDs and cannot change other modules', () => {
+  const f = setup(() => 42), { app } = f;
+  f.fail(false);
+  const before = app.store.getState(), disk = f.disk(), [original] = before.memos;
+  for (const patch of [{ pinned: 'yes' }, { body: ' ' }, { id: 'pl_bad' }, { updatedAt: -1 }]) {
+    assert.throws(() => app.memos.restore({ ...original, id: 'me_new', ...patch }), { code: 'VALIDATION' });
+  }
+  const change = app.store.updateMemos;
+  assert.throws(() => change(s => { s.memos.push(original); }), { code: 'VALIDATION' });
+  assert.throws(() => change(s => { s.memos.length = 10001; }), { code: 'VALIDATION' });
+  assert.throws(() => change(s => { delete s.memos[0]; }), { code: 'VALIDATION' });
+  assert.throws(() => change(s => { s.memos[0].body = 'mutated'; }), TypeError);
+  assert.throws(() => change(() => Promise.resolve()), { code: 'VALIDATION' });
+  assert.equal(app.store.getState(), before);
+  assert.equal(f.disk(), disk);
+  assert.equal(f.notifications(), 0);
+  change(s => { s.plans = ['not a plan']; });
+  assert.equal(app.store.getState().plans, before.plans);
+});
+
+test('memo-only saves never replace unreadable records', () => {
+  let writes = 0;
+  const app = createRixu({ storage: createStorage(() => ({ getItem: () => '{', setItem: () => writes++ })) });
+  const before = app.store.getState();
+  assert.throws(() => app.memos.create({ body: 'Do not overwrite' }), { code: 'PERSIST_FAILED' });
+  assert.equal(app.store.getState(), before);
+  assert.equal(writes, 0);
+});
