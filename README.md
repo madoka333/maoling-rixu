@@ -2,7 +2,7 @@
   <img src="docs/art/kitten.png" width="92" height="92" alt="抱着记事本的铃铛猫">
   <h1>猫铃日序</h1>
   <p>轻量、离线的日程本。打开就能安排今天，随手记下一件事。</p>
-  <p>Android · Windows x64 · 五种界面语言 · 六套配色</p>
+  <p>Android · Windows x64 · 五种界面语言 · 六套云霞配色</p>
   <p><a href="https://github.com/madoka333/maoling-rixu/releases/latest">下载最新版</a> · <a href="#开始使用">开始使用</a> · <a href="#从源码构建">构建与测试</a> · <a href="PRIVACY.md">隐私</a> · <a href="README.en.md">English</a></p>
 </div>
 
@@ -15,7 +15,7 @@
 
 ## 下载与安装
 
-**v2.2.0 的 Android 安装包约 696 KiB，Windows 轻量包约 777 KiB。** 记日程、写备忘、查看课表和切换语言均可离线完成，无需注册。
+**v2.2.1 的 Android 安装包约 544 KiB，Windows 轻量包约 616 KiB。** 记日程、写备忘、查看课表和切换语言均可离线完成，无需注册。
 
 [下载最新版](https://github.com/madoka333/maoling-rixu/releases/latest) · [查看所有版本](https://github.com/madoka333/maoling-rixu/releases) · [版本记录](CHANGELOG.md)
 
@@ -33,9 +33,11 @@
 
 [English · 日本語 · Deutsch · Français 快速上手](docs/languages.md) · [Windows 设置预览](docs/art/windows-languages.png)
 
-## 选择外观
+## 选择云霞配色
 
-「设置 → 外观」里可以单独选择明暗模式与主题配色。海盐青、晴空蓝、樱花粉、丁香紫、杏子橙、青芽绿均支持浅色、深色和跟随系统。导入备份保留当前设备的外观。
+打开「设置 → 外观」，先选浅色、深色或跟随系统，再从六个预览里选择海盐青、晴空蓝、樱花粉、丁香紫、杏子橙或青芽绿。色块展示「下一件事」的渐变，圆点展示按钮颜色。导入备份时保留当前设备的外观。
+
+晴空蓝从浅蓝过渡到淡紫，樱花粉从柔粉过渡到杏色。夜间用深色底衬托当天的重点。[查看 Windows 深色预览](docs/art/windows-night.png)
 
 <p align="center">
   <img src="docs/art/palettes.png" width="29%" alt="晴空蓝配色设置">
