@@ -13,6 +13,11 @@ android {
         versionName appMetadata.version
     }
 
+    // Keep the picker usable offline even if a distributor builds an app bundle.
+    bundle {
+        language { enableSplit = false }
+    }
+
     buildTypes {
         release {
             minifyEnabled false

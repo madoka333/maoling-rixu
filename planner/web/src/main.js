@@ -1,3 +1,4 @@
+import { setLanguage, tr } from './i18n/index.js';
 import { paletteFor } from './domain/palettes.js';
 import { COURSE_FILE_BYTES } from './domain/course-csv.js';
 import { testTargetText } from './ui/ai-destination.js';
@@ -118,11 +119,11 @@ function capabilityMissing() {
 
 function renderUnsupported(missing) {
   ROOT.innerHTML = '<main><div class="page-head"><div class="head-row"><div class="head-copy">' +
-    '<div class="eyebrow accent">SYSTEM / 无法启动</div><h1>这个 WebView 太旧了。</h1>' +
-    '<p class="lede">猫铃日序需要现代 Android System WebView 才能安全地保存数据和处理计划。检测到缺少：' + esc(missing.join('、')) + '。</p>' +
+    '<div class="eyebrow accent">' + tr('SYSTEM / 无法启动') + '</div><h1>' + tr('这个 WebView 太旧了。') + '</h1>' +
+    '<p class="lede">' + tr('猫铃日序需要现代 Android System WebView 才能安全地保存数据和处理计划。检测到缺少：') + esc(missing.join('、')) + '。</p>' +
     '</div></div></div>' +
-    '<div class="empty"><div class="empty-title">更新系统 WebView 后再打开</div>' +
-    '<p class="empty-body">到应用商店更新「Android System WebView」或 Chrome；Android 7 及以上的设备通常都能更新到支持的版本。</p></div></main>';
+    '<div class="empty"><div class="empty-title">' + tr('更新系统 WebView 后再打开') + '</div>' +
+    '<p class="empty-body">' + tr('到应用商店更新「Android System WebView」或 Chrome；Android 7 及以上的设备通常都能更新到支持的版本。') + '</p></div></main>';
   document.documentElement.dataset.ready = 'unsupported';
 }
 
@@ -167,6 +168,36 @@ function changeAppearance(key, value) {
   for (const radio of ROOT.querySelectorAll('.palette-choice input')) radio.checked = radio.value === state.settings.palette;
 }
 
+function applyLanguage(value) {
+  const language = setLanguage(value);
+  document.documentElement.lang = language;
+  document.title = tr('猫铃日序 · 计划与备忘');
+  try { window.RixuNative?.setLanguage?.(language); }
+  catch { /* Older shells still support the in-app picker. */ }
+}
+
+function changeLanguage(select) {
+  if (select.value === state.settings.language) return;
+  const lead = document.getElementById('reminder-lead')?.value;
+  const enabled = document.getElementById('reminder-enabled')?.checked;
+  changingAppearance = true;
+  try {
+    app.settings.update({ language: select.value });
+  } catch (error) {
+    select.value = state.settings.language;
+    toast(errorMessage(error));
+    return;
+  } finally {
+    changingAppearance = false;
+  }
+  applyLanguage(state.settings.language);
+  lifeNative.sync();
+  render();
+  // Reminder drafts live in the form, while the AI form uses settingsDraft.
+  if (lead !== undefined) document.getElementById('reminder-lead').value = lead;
+  if (enabled !== undefined) document.getElementById('reminder-enabled').checked = enabled;
+}
+
 function ensureSettingsDraft(force) {
   if (!ui.settingsDraft || force) {
     ui.settingsDraft = {
@@ -200,8 +231,8 @@ function maybeCelebrateWish(force = false) {
   try { if (r.celebratedAt == null) app.rewards.acknowledge(); } catch (e) { toast(errorMessage(e)); return; }
   const dialog = document.createElement('dialog'); dialog.className = 'wish-celebration'; dialog.setAttribute('aria-labelledby', 'wish-achievement-title');
   dialog.innerHTML = '<div class="wish-confetti" aria-hidden="true">' + Array.from({ length: 14 }, (_, i) => '<i style="--i:' + i + '"></i>').join('') + '</div>' +
-    '<div class="wish-achievement-mark" aria-hidden="true">✦</div><p class="eyebrow">每一小步，都算数</p><h2 id="wish-achievement-title">这份心愿，抵达了。</h2><p class="wish-achievement-name">' + esc(r.title) + '</p><p>' + points(rewardTotal(state.life, r.id)) + ' / ' + points(r.targetUnits) + ' 分</p><p class="form-hint">先好好庆祝。记录实现后，可以从 0 开始下一个心愿；普通修改目标会保留已有积分。</p>' +
-    '<button class="btn btn-primary" type="button" data-action="life-claim-current">记录心愿已实现</button><button class="btn" type="button" data-action="life-achievement-close">稍后记录</button>';
+    '<div class="wish-achievement-mark" aria-hidden="true">✦</div><p class="eyebrow">' + tr('每一小步，都算数') + '</p><h2 id="wish-achievement-title">' + tr('这份心愿，抵达了。') + '</h2><p class="wish-achievement-name">' + esc(r.title) + '</p><p>' + points(rewardTotal(state.life, r.id)) + ' / ' + points(r.targetUnits) + ' ' + tr('分') + '</p><p class="form-hint">' + tr('先好好庆祝。记录实现后，可以从 0 开始下一个心愿；普通修改目标会保留已有积分。') + '</p>' +
+    '<button class="btn btn-primary" type="button" data-action="life-claim-current">' + tr('记录心愿已实现') + '</button><button class="btn" type="button" data-action="life-achievement-close">' + tr('稍后记录') + '</button>';
   achievementDialog = dialog;
   dialog.addEventListener('close', () => { dialog.remove(); achievementDialog = null; });
   document.body.append(dialog); dialog.showModal();
@@ -209,7 +240,7 @@ function maybeCelebrateWish(force = false) {
 function stepFeedback(units) {
   if (state.life.haptics) { try { if (window.RixuNative?.lifeHaptic) window.RixuNative.lifeHaptic(); else navigator.vibrate?.(18); } catch { /* Optional feedback never affects saved points. */ } }
   const button = document.querySelector('[data-action="life-step-tap"]');
-  if (button) { const badge = document.createElement('span'); badge.className = 'small-step-saved'; badge.textContent = '+' + points(units) + ' 分 · 已保存'; badge.setAttribute('role', 'status'); button.parentElement.append(badge); button.classList.add('small-step-pulse'); setTimeout(() => { badge.remove(); button.classList.remove('small-step-pulse'); }, 800); }
+  if (button) { const badge = document.createElement('span'); badge.className = 'small-step-saved'; badge.textContent = '+' + points(units) + ' ' + tr('分 · 已保存'); badge.setAttribute('role', 'status'); button.parentElement.append(badge); button.classList.add('small-step-pulse'); setTimeout(() => { badge.remove(); button.classList.remove('small-step-pulse'); }, 800); }
 }
 function completeSmallStep(target) {
   const sid = target.dataset.id || state.life.selectedStepId;
@@ -225,19 +256,19 @@ function storageBanner() {
   if (!status) return '';
   if (status.persistenceBlocked) {
     return banner({
-      tone: 'crit', iconName: 'alert', title: '本地数据无法读取，原始数据没有被覆盖',
-      body: '原始数据还留在本机。先复制原文保存，再从备份恢复，或用当前内存内容覆盖；覆盖后原文不可恢复。此期间新增或修改的内容也不会被保存。',
-      actions: btn('复制原始数据', { action: 'copy-raw', size: 'sm', iconName: 'copy' }) +
-        btn('从备份恢复', { action: 'import-data', size: 'sm', iconName: 'upload' }) +
-        btn('用当前内容覆盖', { action: 'replace-storage', size: 'sm', variant: 'danger' })
+      tone: 'crit', iconName: 'alert', title: tr('本地数据无法读取，原始数据没有被覆盖'),
+      body: tr('原始数据还留在本机。先复制原文保存，再从备份恢复，或用当前内存内容覆盖；覆盖后原文不可恢复。此期间新增或修改的内容也不会被保存。'),
+      actions: btn(tr('复制原始数据'), { action: 'copy-raw', size: 'sm', iconName: 'copy' }) +
+        btn(tr('从备份恢复'), { action: 'import-data', size: 'sm', iconName: 'upload' }) +
+        btn(tr('用当前内容覆盖'), { action: 'replace-storage', size: 'sm', variant: 'danger' })
     });
   }
   if (status.error) {
     return banner({
-      tone: '', iconName: 'alert', title: '修改只在内存中',
+      tone: '', iconName: 'alert', title: tr('修改只在内存中'),
       body: esc(status.error),
-      actions: btn('重试保存', { action: 'retry-save', size: 'sm', iconName: 'refresh' }) +
-        btn('导出备份', { action: 'export-data', size: 'sm', iconName: 'download' })
+      actions: btn(tr('重试保存'), { action: 'retry-save', size: 'sm', iconName: 'refresh' }) +
+        btn(tr('导出备份'), { action: 'export-data', size: 'sm', iconName: 'download' })
     });
   }
   return '';
@@ -404,22 +435,22 @@ function flushNewDraft() {
   const signature = JSON.stringify(draft.values);
   const cached = draftCache.get(draft.kind);
   if (signature === ui.sheet.draftLastSaved && !cached.error) {
-    showDraftStatus(cached.value ? '草稿已保存在本机。' : '没有待保存的更改。');
+    showDraftStatus(cached.value ? tr('草稿已保存在本机。') : tr('没有待保存的更改。'));
     return;
   }
   try {
     const saved = draftCache.put(draft.kind, draft.values);
     ui.sheet.draft = saved.value;
     ui.sheet.draftLastSaved = signature;
-    showDraftStatus(saved.error || '草稿已保存在本机。');
-  } catch { showDraftStatus('草稿暂存失败，当前输入只在本次打开期间保留。'); }
+    showDraftStatus(saved.error || tr('草稿已保存在本机。'));
+  } catch { showDraftStatus(tr('草稿暂存失败，当前输入只在本次打开期间保留。')); }
 }
 
 function scheduleNewDraft(event) {
   if (!event.target.closest?.('#plan-form, #memo-form') || !currentNewDraft()) return;
   if (event.type === 'click' && !event.target.closest('[data-repeat-mode], [data-repeat-day], [data-duration], [data-date-shortcut], button[data-plan-type], [data-ai-kind], [data-daily-duration]')) return;
   if (draftTimer) clearTimeout(draftTimer);
-  showDraftStatus('正在暂存草稿…');
+  showDraftStatus(tr('正在暂存草稿…'));
   draftTimer = setTimeout(flushNewDraft, 400);
 }
 
@@ -433,7 +464,7 @@ function clearNewDraft() {
   ui.sheet.pendingSubmitId = null;
   ui.sheet.pendingSubmitSnapshot = null;
   ui.sheet.error = null;
-  ui.sheet.draftStatus = '草稿已清空。';
+  ui.sheet.draftStatus = tr('草稿已清空。');
   renderSheet({ resetInputs: true });
   if (draft.kind === 'plan') syncSchedulePanel();
   ui.sheet.draftLastSaved = JSON.stringify(currentNewDraft().values);
@@ -450,7 +481,7 @@ function finishNewDraft(kind, id) {
   submittedDrafts.delete(kind);
   if (!saved.value && !saved.error) return false;
   const result = draftCache.clear(kind);
-  if (result.error) toast('记录已保存，但旧草稿未能清空；请在新建窗口清空草稿。');
+  if (result.error) toast(tr('记录已保存，但旧草稿未能清空；请在新建窗口清空草稿。'));
   return !!result.error;
 }
 
@@ -545,22 +576,22 @@ function applySheetBody() {
   const error = s.error ? '<div class="form-error show">' + esc(s.error) + '</div>' : '<div class="form-error"></div>';
   const rows = changes.map(c => {
     const before = c.before.date && c.before.start
-      ? c.before.date.slice(5).replace('-', '.') + ' ' + c.before.start : '无规划';
+      ? c.before.date.slice(5).replace('-', '.') + ' ' + c.before.start : tr('无规划');
     const after = c.after.date && c.after.start
-      ? c.after.date.slice(5).replace('-', '.') + ' ' + c.after.start : '无规划';
+      ? c.after.date.slice(5).replace('-', '.') + ' ' + c.after.start : tr('无规划');
     return '<div class="confirm-item"><span class="title">' + esc(c.title) + '</span>' +
-      '<span class="times">' + esc(before) + ' → <b>' + esc(after) + '</b> · ' + esc(c.after.durationMin) + ' 分</span></div>';
+      '<span class="times">' + esc(before) + ' → <b>' + esc(after) + '</b> · ' + tr('{0} 分钟', esc(c.after.durationMin)) + '</span></div>';
   }).join('');
   const createsExecutions = changes.some(change => state.plans.find(plan => plan.id === change.id)?.dailyMin != null);
   return sheet({
-    title: '调整这些计划的时间？', sub: 'CHANGES / ' + changes.length + ' 项',
-    body: '<p class="confirm-copy">' + (createsExecutions ? '每日定量任务会保留，并生成当天执行项；其他计划只调整时间。' : '只修改日期、开始时间和时长。') + '不会改变优先级或完成状态。调整后可以撤回一次。</p>' +
+    title: tr('调整这些计划的时间？'), sub: 'CHANGES / ' + changes.length + ' ' + tr('项'),
+    body: '<p class="confirm-copy">' + (createsExecutions ? tr('每日定量任务会保留，并生成当天执行项；其他计划只调整时间。') : tr('只修改日期、开始时间和时长。')) + tr('不会改变优先级或完成状态。调整后可以撤回一次。') + '</p>' +
       error + '<div class="confirm-list">' + rows + '</div>' +
-      (conflicts.length ? '<div class="conflict-hint show" style="margin-top:12px">有 ' + conflicts.length + ' 处计划或课程时间冲突。确认后仍可应用，但建议先调整。</div>' +
-        '<label class="toggle-row" style="margin-top:8px"><input type="checkbox" id="allow-conflicts"><span>我知道有冲突，仍然应用</span></label>' : '') +
-      (preview.rejected && preview.rejected.length ? '<details class="rejected-list"><summary>另有 ' + preview.rejected.length + ' 条建议无法应用</summary><ul>' + preview.rejected.map(r => '<li>' + esc(r.planId || 'unknown') + ' — ' + esc(r.reason) + '</li>').join('') + '</ul></details>' : ''),
-    footer: btn('取消', { action: 'close-sheet', variant: 'ghost' }) +
-      '<button type="button" class="btn btn-primary" data-action="confirm-apply">调整 ' + changes.length + ' 项</button>'
+      (conflicts.length ? '<div class="conflict-hint show" style="margin-top:12px">' + tr('有') + ' ' + conflicts.length + ' ' + tr('处计划或课程时间冲突。确认后仍可应用，但建议先调整。') + '</div>' +
+        '<label class="toggle-row" style="margin-top:8px"><input type="checkbox" id="allow-conflicts"><span>' + tr('我知道有冲突，仍然应用') + '</span></label>' : '') +
+      (preview.rejected && preview.rejected.length ? '<details class="rejected-list"><summary>' + tr('另有') + ' ' + preview.rejected.length + ' ' + tr('条建议无法应用') + '</summary><ul>' + preview.rejected.map(r => '<li>' + esc(r.planId || 'unknown') + ' — ' + esc(r.reason) + '</li>').join('') + '</ul></details>' : ''),
+    footer: btn(tr('取消'), { action: 'close-sheet', variant: 'ghost' }) +
+      '<button type="button" class="btn btn-primary" data-action="confirm-apply">' + tr('调整') + ' ' + changes.length + ' ' + tr('项') + '</button>'
   });
 }
 
@@ -662,33 +693,33 @@ function renderSheet(options = {}) {
   else if (ui.sheet.type === 'memo') html = renderMemoSheet(ctx());
   else if (ui.sheet.type === 'ledger') html = renderLedgerSheet(ctx());
   else if (ui.sheet.type === 'important-day') html = renderImportantDaySheet(ctx());
-  else if (ui.sheet.type === 'important-day-delete') html = sheet({ title: '删除这个重要日？', body: '<p>' + esc(ui.sheet.importantDay.title) + '</p><div data-form-error class="form-error"></div>', footer: btn('取消', { action: 'close-sheet' }) + btn('确认删除', { action: 'confirm-delete-important-day', id: ui.sheet.importantDay.id, variant: 'danger' }) });
-  else if (ui.sheet.type === 'ledger-delete') html = sheet({ title: '删除这条' + (ui.sheet.account ? '账户' : '账目') + '？', body: '<p>删除后无法撤回，请先确认。</p><div data-form-error class="form-error"></div>', footer: btn('取消', { action: 'close-sheet' }) + btn('确认删除', { action: 'ledger-confirm-delete', variant: 'danger' }) });
+  else if (ui.sheet.type === 'important-day-delete') html = sheet({ title: tr('删除这个重要日？'), body: '<p>' + esc(ui.sheet.importantDay.title) + '</p><div data-form-error class="form-error"></div>', footer: btn(tr('取消'), { action: 'close-sheet' }) + btn(tr('确认删除'), { action: 'confirm-delete-important-day', id: ui.sheet.importantDay.id, variant: 'danger' }) });
+  else if (ui.sheet.type === 'ledger-delete') html = sheet({ title: ui.sheet.account ? tr('删除这条账户？') : tr('删除这条账目？'), body: '<p>' + tr('删除后无法撤回，请先确认。') + '</p><div data-form-error class="form-error"></div>', footer: btn(tr('取消'), { action: 'close-sheet' }) + btn(tr('确认删除'), { action: 'ledger-confirm-delete', variant: 'danger' }) });
   else if (ui.sheet.type === 'courses') html = renderCoursesSheet(ctx());
   else if (ui.sheet.type === 'capture') {
     html = sheet({
-      title: '新建', sub: 'CREATE / 选一种记录方式',
+      title: tr('新建'), sub: tr('CREATE / 选一种记录方式'),
       body: '<div class="sheet-choice capture-choices">' + [
-        ['new-plan', '安排任务', '设置时间、时长，或交给 AI。', 'plans'],
-        ['capture-routine', '记录日常', '每天、每几天或每周完成一次。', 'check'],
-        ['capture-step', '设置小步', '创建可反复完成的极小目标。', 'spark'],
-        ['new-memo', '写下备忘', '先记下来，慢慢想。', 'memos']
+        ['new-plan', tr('安排任务'), tr('设置时间、时长，或交给 AI。'), 'plans'],
+        ['capture-routine', tr('记录日常'), tr('每天、每几天或每周完成一次。'), 'check'],
+        ['capture-step', tr('设置小步'), tr('创建可反复完成的极小目标。'), 'spark'],
+        ['new-memo', tr('写下备忘'), tr('先记下来，慢慢想。'), 'memos']
       ].map(([action, title, description, iconName]) => '<button type="button" class="choice-card" data-action="' + action + '"><span class="icon">' + icon(iconName, 22) + '</span><b>' + title + '</b><span>' + description + '</span></button>').join('') + '</div>',
-      footer: btn('取消', { action: 'close-sheet', variant: 'ghost' })
+      footer: btn(tr('取消'), { action: 'close-sheet', variant: 'ghost' })
     });
   } else if (ui.sheet.type === 'confirm-delete-plan') {
     html = sheet({
-      title: '删除这项计划？', sub: 'DELETE / 可撤回',
-      body: '<p class="confirm-copy">「' + esc(ui.sheet.plan.title) + '」会从计划里移除。删除后可以在提示里撤回一次。</p>' + (ui.sheet.plan.dailyMin != null ? '<p class="confirm-copy">已有执行项会保留为独立计划；撤回删除也不会重新关联。</p>' : ''),
-      footer: btn('取消', { action: 'close-sheet', variant: 'ghost' }) +
-        '<button type="button" class="btn btn-danger" data-action="confirm-delete-plan" data-id="' + esc(ui.sheet.plan.id) + '">删除计划</button>'
+      title: tr('删除这项计划？'), sub: tr('DELETE / 可撤回'),
+      body: '<p class="confirm-copy">' + esc(tr('「{0}」会从计划里移除。删除后可以在提示里撤回一次。', ui.sheet.plan.title)) + '</p>' + (ui.sheet.plan.dailyMin != null ? '<p class="confirm-copy">' + tr('已有执行项会保留为独立计划；撤回删除也不会重新关联。') + '</p>' : ''),
+      footer: btn(tr('取消'), { action: 'close-sheet', variant: 'ghost' }) +
+        '<button type="button" class="btn btn-danger" data-action="confirm-delete-plan" data-id="' + esc(ui.sheet.plan.id) + '">' + tr('删除计划') + '</button>'
     });
   } else if (ui.sheet.type === 'confirm-delete-memo') {
     html = sheet({
-      title: '删除这条备忘？', sub: 'DELETE / 可撤回',
-      body: '<p class="confirm-copy">这条备忘会从猫铃日序移除。删除后可以在提示里撤回一次。</p>',
-      footer: btn('取消', { action: 'close-sheet', variant: 'ghost' }) +
-        '<button type="button" class="btn btn-danger" data-action="confirm-delete-memo" data-id="' + esc(ui.sheet.memo.id) + '">删除备忘</button>'
+      title: tr('删除这条备忘？'), sub: tr('DELETE / 可撤回'),
+      body: '<p class="confirm-copy">' + tr('这条备忘会从猫铃日序移除。删除后可以在提示里撤回一次。') + '</p>',
+      footer: btn(tr('取消'), { action: 'close-sheet', variant: 'ghost' }) +
+        '<button type="button" class="btn btn-danger" data-action="confirm-delete-memo" data-id="' + esc(ui.sheet.memo.id) + '">' + tr('删除备忘') + '</button>'
     });
   } else if (ui.sheet.type === 'apply') html = applySheetBody();
   else if (ui.sheet.type === 'export') html = renderExportSheet(ctx());
@@ -696,10 +727,10 @@ function renderSheet(options = {}) {
   else if (ui.sheet.type === 'clear') html = renderClearSheet(ctx());
   else if (ui.sheet.type === 'replace-storage') {
     html = sheet({
-      title: '用当前内容覆盖？', sub: 'RECOVERY / 不可恢复',
-      body: (ui.sheet.error ? '<div class="form-error show">' + esc(ui.sheet.error) + '</div>' : '') + '<p class="confirm-copy">原始本地数据已经无法读取。继续会写入当前内存中的状态，并覆盖原来的数据；覆盖后旧数据不可恢复。</p>' + (!ui.rawCopyOk ? '<div class="conflict-hint show">你还没有成功复制原始数据。覆盖会让原数据永久丢失。</div>' : '') + '<div class="copy-row">' + btn(ui.rawCopyOk ? '再复制一次原始数据' : '复制原始数据', { action: 'copy-raw', variant: 'ghost', iconName: 'copy' }) + '</div>' + '<label class="toggle-row"><input type="checkbox" id="confirm-replace"><span>我已备份，或接受原始数据丢失</span></label>',
-      footer: btn('取消', { action: 'close-sheet', variant: 'ghost' }) +
-        '<button type="button" class="btn btn-danger" data-action="confirm-replace">覆盖并继续</button>'
+      title: tr('用当前内容覆盖？'), sub: tr('RECOVERY / 不可恢复'),
+      body: (ui.sheet.error ? '<div class="form-error show">' + esc(ui.sheet.error) + '</div>' : '') + '<p class="confirm-copy">' + tr('原始本地数据已经无法读取。继续会写入当前内存中的状态，并覆盖原来的数据；覆盖后旧数据不可恢复。') + '</p>' + (!ui.rawCopyOk ? '<div class="conflict-hint show">' + tr('你还没有成功复制原始数据。覆盖会让原数据永久丢失。') + '</div>' : '') + '<div class="copy-row">' + btn(ui.rawCopyOk ? tr('再复制一次原始数据') : tr('复制原始数据'), { action: 'copy-raw', variant: 'ghost', iconName: 'copy' }) + '</div>' + '<label class="toggle-row"><input type="checkbox" id="confirm-replace"><span>' + tr('我已备份，或接受原始数据丢失') + '</span></label>',
+      footer: btn(tr('取消'), { action: 'close-sheet', variant: 'ghost' }) +
+        '<button type="button" class="btn btn-danger" data-action="confirm-replace">' + tr('覆盖并继续') + '</button>'
     });
   }
   if (epoch !== sheetState.epoch) return;          // 已被替换/关闭，丢弃本次渲染
@@ -711,7 +742,7 @@ function renderSheet(options = {}) {
   }
 }
 
-function toast(message, undo, { persistent = false, undoLabel = '撤回' } = {}) {
+function toast(message, undo, { persistent = false, undoLabel = tr('撤回') } = {}) {
   if (!message) return;
   if (toastTimer) clearTimeout(toastTimer);
   TOAST.innerHTML = '';
@@ -736,8 +767,8 @@ function toast(message, undo, { persistent = false, undoLabel = '撤回' } = {})
     const dismiss = document.createElement('button');
     dismiss.type = 'button';
     dismiss.className = 'toast-dismiss';
-    dismiss.textContent = '关闭';
-    dismiss.setAttribute('aria-label', '关闭提示');
+    dismiss.textContent = tr('关闭');
+    dismiss.setAttribute('aria-label', tr('关闭提示'));
     dismiss.addEventListener('click', () => { TOAST.innerHTML = ''; });
     el.appendChild(dismiss);
   }
@@ -751,14 +782,14 @@ function contentUndoAction(undo, successMessage) {
     catch (error) {
       const retryable = error?.code === 'PERSIST_FAILED';
       toast(errorMessage(error), retryable ? action : null,
-        { persistent: retryable, undoLabel: '重试撤回' });
+        { persistent: retryable, undoLabel: tr('重试撤回') });
     }
   };
   return action;
 }
 
 function errorMessage(e) {
-  return (e && e.message) || '操作失败，请重试';
+  return (e && e.message) || tr('操作失败，请重试');
 }
 
 function errorInfo(e) {
@@ -820,7 +851,7 @@ function submitPlan(form) {
   const aiChecked = Boolean(form.querySelector('#plan-ai-today')?.checked);
   if (form.dataset.planType === 'ai' && !form.querySelector('#plan-daily')?.checked && aiChecked && form.dataset.aiTarget !== localDate() && form.dataset.aiConfirmed !== 'yes') {
     form.dataset.aiConfirmed = 'yes';
-    setFormError('日期已变化，请确认是否加入今天；再次保存将按今天记录。');
+    setFormError(tr('日期已变化，请确认是否加入今天；再次保存将按今天记录。'));
     return;
   }
   const values = planInputValues(form);
@@ -828,7 +859,7 @@ function submitPlan(form) {
     if (values.dailyMin != null) {
       const hours = Number(form.querySelector('#plan-daily-hours').value || 0);
       const minutes = Number(form.querySelector('#plan-daily-minutes').value || 0);
-      if (!Number.isInteger(hours) || hours < 0 || hours > 8 || !Number.isInteger(minutes) || minutes < 0 || minutes > 59) throw Error('小时应为 0–8 的整数，分钟应为 0–59 的整数');
+      if (!Number.isInteger(hours) || hours < 0 || hours > 8 || !Number.isInteger(minutes) || minutes < 0 || minutes > 59) throw Error(tr('小时应为 0–8 的整数，分钟应为 0–59 的整数'));
     }
     let draftClearFailed = false;
     if (form.dataset.mode === 'edit') app.plans.update(form.dataset.id, values, { requirePersist: true });
@@ -844,7 +875,7 @@ function submitPlan(form) {
         const pending = submittedDrafts.get('plan');
         ui.sheet.pendingSubmitId = id;
         ui.sheet.pendingSubmitSnapshot = pending?.snapshot;
-        setFormError('暂未保存到本机，当前输入已保留。请检查存储空间或权限后再次保存。');
+        setFormError(tr('暂未保存到本机，当前输入已保留。请检查存储空间或权限后再次保存。'));
         return;
       }
     }
@@ -854,7 +885,7 @@ function submitPlan(form) {
       ui.planQuery = '';
       ui.listLimits = {};
     }
-    if (!draftClearFailed) toast(form.dataset.mode === 'edit' ? '计划已更新' : '计划已记下');
+    if (!draftClearFailed) toast(form.dataset.mode === 'edit' ? tr('计划已更新') : tr('计划已记下'));
     render();
   } catch (e) {
     setFormError(errorMessage(e));
@@ -878,7 +909,7 @@ function submitMemo(form) {
     }
     closeSheet({ preserveDraft: false });
     if (form.dataset.mode !== 'edit') ui.memoQuery = '';
-    if (!draftClearFailed) toast(form.dataset.mode === 'edit' ? '备忘已更新' : '备忘已记下');
+    if (!draftClearFailed) toast(form.dataset.mode === 'edit' ? tr('备忘已更新') : tr('备忘已记下'));
     render();
   } catch (e) {
     setFormError(errorMessage(e));
@@ -937,7 +968,7 @@ async function copyText(text) {
 
 function openPlanSheet(planId, objectiveSeed = null) {
   const plan = planId ? state.plans.find(p => p.id === planId) : null;
-  if (planId && !plan) { toast('计划已不存在'); return; }
+  if (planId && !plan) { toast(tr('计划已不存在')); return; }
   openSheet({ type: 'plan', mode: plan ? 'edit' : 'create', plan, objectiveSeed, error: null });
   syncSchedulePanel({ fillMissing: !ui.sheet?.draft });
   schedulePlanConflict();
@@ -945,7 +976,7 @@ function openPlanSheet(planId, objectiveSeed = null) {
 
 function openMemoSheet(memoId) {
   const memo = memoId ? state.memos.find(m => m.id === memoId) : null;
-  if (memoId && !memo) { toast('备忘已不存在'); return; }
+  if (memoId && !memo) { toast(tr('备忘已不存在')); return; }
   openSheet({ type: 'memo', memo, error: null });
 }
 
@@ -961,7 +992,7 @@ function openLifeCreation(route, panel) {
 
 function togglePlan(planId, date = localDate()) {
   const plan = state.plans.find(p => p.id === planId);
-  if (!plan) return toast('计划已不存在');
+  if (!plan) return toast(tr('计划已不存在'));
   if (ui.sheet?.type === 'plan-complete') return;
   try {
     if (isDoneOn(plan, date)) {
@@ -969,7 +1000,7 @@ function togglePlan(planId, date = localDate()) {
       app.plans.setDone(planId, false, date);
       const delta = state.life.entries.reduce((n, e) => n + e.units, 0) - before;
       render();
-      toast('已恢复为待办' + (delta ? ' · ' + points(delta) + ' 分' : ''));
+      toast(tr('已恢复为待办') + (delta ? ' · ' + points(delta) + ' ' + tr('分') : ''));
       return;
     }
     const draft = completionDraft(state, plan, date);
@@ -985,9 +1016,9 @@ function finishPlan(draft, units = 0, effort = null) {
   const selector = '[data-action="toggle-plan"][data-id="' + CSS.escape(draft.planId) + '"]' +
     ':is(:not([data-date]),[data-date="' + CSS.escape(draft.date) + '"])';
   ROOT.querySelectorAll(selector + '.done').forEach(el => el.classList.add('just-done'));
-  const message = result.units ? '计划已完成 · +' + points(result.units) + ' 分'
-    : draft.rewardId ? '计划已完成 · 本次未加分' : '计划已完成';
-  const restored = effort?.units ? '已恢复为待办，投入记录已保留' : '已恢复为待办';
+  const message = result.units ? tr('计划已完成 · +') + points(result.units) + ' ' + tr('分')
+    : draft.rewardId ? tr('计划已完成 · 本次未加分') : tr('计划已完成');
+  const restored = effort?.units ? tr('已恢复为待办，投入记录已保留') : tr('已恢复为待办');
   toast(message, contentUndoAction(result.undo, restored));
   if (!sheetState.pointerOpened && !draft.needsConfirmation) {
     const check = ROOT.querySelector(selector + '.done');
@@ -1011,12 +1042,12 @@ function submitPlanCompletion(form) {
 }
 
 function parseEffortUnits(value) {
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) throw Error('本次投入请填写非负整数');
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) throw Error(tr('本次投入请填写非负整数'));
   return Number(value);
 }
 function scheduleObjectivePlan(goalId, childId) {
   const goal = state.objectives.goals.find(g => g.id === goalId), child = goal?.children.find(c => c.id === childId);
-  if (!child || goal.status !== 'active') return toast('请先恢复目标再安排计划');
+  if (!child || goal.status !== 'active') return toast(tr('请先恢复目标再安排计划'));
   closeSheet();
   openPlanSheet(null, { title: child.title, objectiveRef: { goalId, childId } });
 }
@@ -1028,17 +1059,17 @@ function decorateObjectivePlans() {
     const c = plan && effortContext(state, plan, date);
     if (!c) continue;
     const tools = document.createElement('div'); tools.className = 'objective-plan-tools'; tools.dataset.objectiveTools = '';
-    tools.innerHTML = '<button class="btn btn-ghost btn-sm" data-action="objective-open" data-goal="' + esc(c.goal.id) + '">' + esc(c.goal.title + ' / ' + c.child.title) + '</button><small>本次已记 ' + amount(c.actual, c.goal.metric) + '</small><button class="btn btn-sm" data-action="objective-record" data-id="' + esc(plan.id) + '" data-date="' + esc(date) + '"' + (c.canRecord ? '' : ' disabled') + '>记录投入</button>';
+    tools.innerHTML = '<button class="btn btn-ghost btn-sm" data-action="objective-open" data-goal="' + esc(c.goal.id) + '">' + esc(c.goal.title + ' / ' + c.child.title) + '</button><small>' + tr('本次已记') + ' ' + amount(c.actual, c.goal.metric) + '</small><button class="btn btn-sm" data-action="objective-record" data-id="' + esc(plan.id) + '" data-date="' + esc(date) + '"' + (c.canRecord ? '' : ' disabled') + '>' + tr('记录投入') + '</button>';
     if (row.matches('.next-card')) row.append(tools); else row.after(tools);
   }
 }
 
 function toggleMemoPin(memoId) {
   const memo = state.memos.find(m => m.id === memoId);
-  if (!memo) return toast('备忘已不存在');
+  if (!memo) return toast(tr('备忘已不存在'));
   try {
     app.memos.update(memoId, { pinned: !memo.pinned });
-    toast(memo.pinned ? '已取消置顶' : '已置顶');
+    toast(memo.pinned ? tr('已取消置顶') : tr('已置顶'));
     render();
   } catch (e) { toast(errorMessage(e)); }
 }
@@ -1049,7 +1080,7 @@ function timetableOn() {
 
 function requireTimetableUi() {
   if (timetableOn()) return true;
-  toast('课表功能未开启，请先在设置中启用');
+  toast(tr('课表功能未开启，请先在设置中启用'));
   return false;
 }
 
@@ -1063,7 +1094,7 @@ function setTimetableEnabled(enabled) {
       invalidateCourseImage(true);
       if (ui.sheet?.type === 'courses') closeSheet();
     }
-    toast(enabled ? '课表已启用' : '课表已关闭，已有课程已保留');
+    toast(enabled ? tr('课表已启用') : tr('课表已关闭，已有课程已保留'));
     render();
   } catch (e) {
     ui.timetableError = errorMessage(e);
@@ -1096,7 +1127,7 @@ function saveSettings() {
     ui.ai.rejected = null;
     ui.ai.preview = null;
     ui.aiError = null;
-    toast('设置已保存');
+    toast(tr('设置已保存'));
     applyTheme();
     render();
   } catch (e) {
@@ -1121,12 +1152,12 @@ async function testConnection() {
   if (apiKeyInput) ui.settingsDraft.apiKey = apiKeyInput;
   const seq = ++ui.settingsTestSeq;
   ui.settingsTesting = true;
-  ui.settingsTest = { tone: '', text: '正在发送一次极短请求…' };
+  ui.settingsTest = { tone: '', text: tr('正在发送一次极短请求…') };
   render();
   try {
     const result = await app.client.testConnection({ apiBaseUrl, apiKey, model });
     if (seq !== ui.settingsTestSeq) return;
-    ui.settingsTest = { tone: 'ok', text: '连接正常 · HTTP ' + result.status + ' · ' + result.elapsedMs + ' ms' };
+    ui.settingsTest = { tone: 'ok', text: tr('连接正常 · HTTP') + ' ' + result.status + ' · ' + result.elapsedMs + ' ms' };
     ui.ai.error = null;
     ui.ai.errorRaw = null;
     ui.aiError = null;
@@ -1156,9 +1187,9 @@ function invalidateAiRequest() {
 
 async function generateAi() {
   if (ui.ai.busy) return;
-  if (!state.settings.apiBaseUrl || !state.settings.model) { toast('先配置 AI 服务'); navigate('settings'); return; }
+  if (!state.settings.apiBaseUrl || !state.settings.model) { toast(tr('先配置 AI 服务')); navigate('settings'); return; }
   const review = ui.ai.review;
-  if (!review) { render(); toast('请核对本次发送范围'); return; }
+  if (!review) { render(); toast(tr('请核对本次发送范围')); return; }
   const includeMemos = ui.ai.includeMemos;
   ui.ai.includeMemos = false;
   ui.ai.review = null;
@@ -1179,10 +1210,10 @@ async function generateAi() {
     if (ui.ai.seq !== seq) return;
     ui.ai.decisionId = result.decisionId;
     ui.ai.rejected = result.rejected || [];
-    toast('建议已生成');
+    toast(tr('建议已生成'));
   } catch (e) {
     if (ui.ai.seq !== seq) return;
-    if (e && e.code === 'CANCELLED') toast('已取消生成');
+    if (e && e.code === 'CANCELLED') toast(tr('已取消生成'));
     else {
       const info = errorInfo(e);
       ui.ai.error = info;
@@ -1202,14 +1233,14 @@ async function generateAi() {
 function cancelAi() {
   if (!ui.ai.busy) return;
   invalidateAiRequest();
-  toast('已取消生成');
+  toast(tr('已取消生成'));
   render();
 }
 
 function applyPreview(decisionId) {
   try {
     const preview = app.decisions.preview(decisionId);
-    if (!preview.changes.length) { toast('没有需要修改的时间'); return; }
+    if (!preview.changes.length) { toast(tr('没有需要修改的时间')); return; }
     ui.ai.preview = preview;
     openSheet({ type: 'apply', decisionId, preview, error: null });
   } catch (e) {
@@ -1227,11 +1258,11 @@ function confirmApply() {
     ui.lastUndo = { token, decisionId: s.decisionId };
     ui.ai.preview = null;
     closeSheet();
-    toast('已按建议调整时间', async () => {
+    toast(tr('已按建议调整时间'), async () => {
       try {
         app.decisions.undo(token);
         ui.lastUndo = null;
-        toast('已撤回');
+        toast(tr('已撤回'));
         render();
       } catch (e) { toast(errorMessage(e)); }
     });
@@ -1247,7 +1278,7 @@ function undoDecision(token) {
     app.decisions.undo(token);
     ui.lastUndo = null;
     ui.ai.error = null;
-    toast('已撤回这次应用');
+    toast(tr('已撤回这次应用'));
     render();
   } catch (e) {
     toast(errorMessage(e));
@@ -1278,7 +1309,7 @@ async function handleBackupFile(file) {
     const text = await readBackupFile(file);
     if (!current()) return;
     target.importText = text.replace(/\r\n?/g, '\n');
-    target.importFileName = file.name || '备份文件';
+    target.importFileName = file.name || tr('备份文件');
     target.importPreview = app.settings.validateImport(target.importText);
     target.checkedAtRevision = app.store.getStatus().revision;
   } catch (error) {
@@ -1312,14 +1343,14 @@ function confirmImport() {
   if (ui.sheet?.type !== 'import' || ui.sheet.importReading) return;
   const recovering = app.store.getStatus().persistenceBlocked;
   if (recovering && !document.getElementById('confirm-recover-import')?.checked) {
-    ui.sheet.error = '请先确认已保存原始数据或接受覆盖不可读原文。';
+    ui.sheet.error = tr('请先确认已保存原始数据或接受覆盖不可读原文。');
     renderSheet();
     return;
   }
   const text = document.getElementById('import-json')?.value ?? '';
   if (!ui.sheet.importPreview || text !== ui.sheet.importText || ui.sheet.checkedAtRevision !== app.store.getStatus().revision) {
     ui.sheet.importPreview = null;
-    ui.sheet.error = '本机或备份内容已变化，请重新检查这份 JSON。';
+    ui.sheet.error = tr('本机或备份内容已变化，请重新检查这份 JSON。');
     renderSheet();
     return;
   }
@@ -1336,8 +1367,8 @@ function confirmImport() {
     ui.ai.rejected = null;
     ui.ai.preview = null;
     ui.aiError = null;
-    if (undo) toast('备份已导入，AI 设置保持本机不变', contentUndoAction(undo, '已恢复导入前的数据'));
-    else toast('已从备份恢复，不可读原文已被覆盖');
+    if (undo) toast(tr('备份已导入，AI 设置保持本机不变'), contentUndoAction(undo, tr('已恢复导入前的数据')));
+    else toast(tr('已从备份恢复，不可读原文已被覆盖'));
     render();
   } catch (e) {
     ui.sheet.importText = text;
@@ -1354,7 +1385,7 @@ function confirmClear() {
   try {
     const undo = app.settings.clearContents();
     closeSheet();
-    toast('已清空计划与备忘', contentUndoAction(undo, '已恢复'));
+    toast(tr('已清空计划与备忘'), contentUndoAction(undo, tr('已恢复')));
     render();
   } catch (e) {
     ui.sheet.error = errorMessage(e);
@@ -1365,7 +1396,7 @@ function confirmClear() {
 async function copyRaw() {
   let raw = null;
   try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { /* noop */ }
-  if (!raw) return toast('没有可复制的原始数据');
+  if (!raw) return toast(tr('没有可复制的原始数据'));
   let text = raw;
   let redacted = false;
   try {
@@ -1381,36 +1412,36 @@ async function copyRaw() {
   if (text.length > COPY_LIMIT) {
     ui.rawCopyFailed = true;
     ui.rawCopyOk = false;
-    toast('原始数据超过剪贴板上限，未复制。不要覆盖本机数据。');
+    toast(tr('原始数据超过剪贴板上限，未复制。不要覆盖本机数据。'));
     if (ui.sheet?.type === 'replace-storage') renderSheet();
     return;
   }
   const ok = await copyText(text);
   ui.rawCopyOk = ok;
   ui.rawCopyFailed = !ok;
-  if (ok) toast(redacted ? '原始数据已复制（已移除 Key）' : '原始数据已复制（无法解析，可能含 Key）');
-  else toast('复制失败；请先不要覆盖本机数据');
+  if (ok) toast(redacted ? tr('原始数据已复制（已移除 Key）') : tr('原始数据已复制（无法解析，可能含 Key）'));
+  else toast(tr('复制失败；请先不要覆盖本机数据'));
   if (ui.sheet?.type === 'replace-storage') renderSheet();
 }
 
 function retrySave() {
   try {
     const ok = app.store.retrySave();
-    toast(ok ? '已重新保存到本机' : '仍然无法保存');
+    toast(ok ? tr('已重新保存到本机') : tr('仍然无法保存'));
     render();
   } catch (e) { toast(errorMessage(e)); }
 }
 
 function confirmReplaceStorage() {
   if (!document.getElementById('confirm-replace')?.checked) {
-    ui.sheet.error = '请先勾选确认：你已经备份，或接受原始数据丢失。';
+    ui.sheet.error = tr('请先勾选确认：你已经备份，或接受原始数据丢失。');
     renderSheet();
     return;
   }
   try {
     const ok = app.store.retrySave({ replaceUnreadable: true });
     closeSheet();
-    toast(ok ? '已用当前数据覆盖并重新保存' : '写入仍然失败');
+    toast(ok ? tr('已用当前数据覆盖并重新保存') : tr('写入仍然失败'));
     render();
   } catch (e) { toast(errorMessage(e)); }
 }
@@ -1418,11 +1449,11 @@ function confirmReplaceStorage() {
 async function saveExport(button) {
   if (ui.sheet?.type !== 'export' || button.disabled) return;
   const json = document.getElementById('export-json')?.value;
-  if (!json) return toast('请重新打开导出窗口');
+  if (!json) return toast(tr('请重新打开导出窗口'));
   button.disabled = true;
   try {
     const result = await saveBackup(json, { legacy: ui.sheet.legacy });
-    toast(result === 'saved' ? '备份已保存' : result === 'cancelled' ? '已取消保存' : '已请求下载，请在浏览器中查看');
+    toast(result === 'saved' ? tr('备份已保存') : result === 'cancelled' ? tr('已取消保存') : tr('已请求下载，请在浏览器中查看'));
   } catch (e) { toast(errorMessage(e)); }
   finally { button.disabled = false; }
 }
@@ -1430,24 +1461,24 @@ async function saveExport(button) {
 async function copyExport() {
   const text = document.getElementById('export-json')?.value || '';
   if (text.length > COPY_LIMIT) {
-    toast('备份超过剪贴板上限，无法复制；请先减少数据再导出');
+    toast(tr('备份超过剪贴板上限，无法复制；请先减少数据再导出'));
     return;
   }
   const ok = await copyText(text);
-  toast(ok ? '备份 JSON 已复制' : '复制失败，请手动选择文本');
+  toast(ok ? tr('备份 JSON 已复制') : tr('复制失败，请手动选择文本'));
 }
 
 function openApplyPreview() {
   const current = state.decisions.find(d => d.id === ui.ai.decisionId) || state.decisions[0];
-  if (!current) return toast('没有可应用的建议');
+  if (!current) return toast(tr('没有可应用的建议'));
   applyPreview(current.id);
 }
 
 async function copyDecision(id) {
   const decision = state.decisions.find(d => d.id === id) || state.decisions[0];
-  if (!decision) return toast('建议已不存在');
+  if (!decision) return toast(tr('建议已不存在'));
   const ok = await copyText(decisionToText(decision, state));
-  toast(ok ? '建议已复制' : '复制失败，请手动选择文本');
+  toast(ok ? tr('建议已复制') : tr('复制失败，请手动选择文本'));
 }
 
 function saveCourseSchedule() {
@@ -1467,7 +1498,7 @@ function saveCourseSchedule() {
     app.courses.setSchedule({ mode, summerStart: '05-01', winterStart: '10-01', winter, summer });
     invalidateCourseImage(false);
     ui.sheet.courseError = null;
-    toast('作息已保存');
+    toast(tr('作息已保存'));
     render();
     renderSheet();
   } catch (e) {
@@ -1516,12 +1547,12 @@ async function handleCourseImageFiles(fileList) {
   if (!fileList || !fileList.length || ui.sheet?.type !== 'courses' || ui.sheet.courseView !== 'image') return;
   const sheet = ui.sheet;
   const files = [...fileList];
-  if (files.length > 6) { sheet.courseError = '一次最多 6 张图片'; renderSheet(); return; }
+  if (files.length > 6) { sheet.courseError = tr('一次最多 6 张图片'); renderSheet(); return; }
   const existing = sheet.courseImages || [];
-  if (existing.length + files.length > 6) { sheet.courseError = '一次最多 6 张图片'; renderSheet(); return; }
+  if (existing.length + files.length > 6) { sheet.courseError = tr('一次最多 6 张图片'); renderSheet(); return; }
   const sourceBytes = existing.reduce((sum, image) => sum + (image.sourceBytes || 0), 0);
   if (sourceBytes + files.reduce((sum, file) => sum + file.size, 0) > 24 * 1024 * 1024) {
-    sheet.courseError = '图片源文件合计超过 24 MB，请减少张数或裁剪';
+    sheet.courseError = tr('图片源文件合计超过 24 MB，请减少张数或裁剪');
     renderSheet();
     return;
   }
@@ -1547,7 +1578,7 @@ async function handleCourseImageFiles(fileList) {
         });
         added.push({ ...image, id: 'cimg_' + Date.now().toString(36) + '_' + added.length, role: 'auto', sourceBytes: file.size });
         compressed += image.bytes || 0;
-        if (compressed > 1280 * 1024) throw new Error('压缩图片合计超过 1.25 MB，请减少张数或裁剪');
+        if (compressed > 1280 * 1024) throw new Error(tr('压缩图片合计超过 1.25 MB，请减少张数或裁剪'));
       }
     } catch (e) {
       // 半途失败或取消：已生成的预览 URL 不会进入抽屉，在这里释放。
@@ -1629,13 +1660,13 @@ function refreshCourseSheetControls() {
   if (startButton) {
     startButton.disabled = !(sheet.courseImages || []).length || !term || !configured || busy || dirty;
     const label = startButton.querySelector('span');
-    if (label) label.textContent = dirty ? '先保存学期' : busy ? '识别中…' : '开始识别';
+    if (label) label.textContent = dirty ? tr('先保存学期') : busy ? tr('识别中…') : tr('开始识别');
   }
   const cancel = document.querySelector('[data-action="cancel-course-recognition"]');
   if (cancel) cancel.hidden = !busy;
   const note = document.querySelector('[data-term-dirty]');
   if (note) note.hidden = !dirty;
-  if (!dirty && sheet.courseError === '学期有未保存修改，先更新学期再识别或导入') sheet.courseError = null;
+  if (!dirty && sheet.courseError === tr('学期有未保存修改，先更新学期再识别或导入')) sheet.courseError = null;
 }
 
 function updateCourseTermDraft() {
@@ -1658,7 +1689,7 @@ function updateCourseTermDraft() {
     sheet.courseDrafts = null;
     sheet.coursePreview = null;
     sheet.courseWarnings = [];
-    sheet.courseError = '学期有未保存修改，先更新学期再识别或导入';
+    sheet.courseError = tr('学期有未保存修改，先更新学期再识别或导入');
     document.querySelectorAll('.course-image-list, .import-preview').forEach(el => el.remove());
   }
   refreshCourseSheetControls();
@@ -1668,9 +1699,9 @@ async function startCourseRecognition() {
   if (!requireTimetableUi()) return;
   if (ui.sheet?.type !== 'courses' || ui.sheet.courseView !== 'image') return;
   const sheet = ui.sheet;
-  if (sheet.courseTermDirty) { sheet.courseError = '学期有未保存修改，先更新学期'; renderSheet(); return; }
-  if (!(sheet.courseImages || []).length || !state.term) { sheet.courseError = '先选图片并保存学期'; renderSheet(); return; }
-  if (!state.settings.apiBaseUrl || !state.settings.model) { sheet.courseError = '请先在设置里配置支持图片的 AI 服务'; renderSheet(); return; }
+  if (sheet.courseTermDirty) { sheet.courseError = tr('学期有未保存修改，先更新学期'); renderSheet(); return; }
+  if (!(sheet.courseImages || []).length || !state.term) { sheet.courseError = tr('先选图片并保存学期'); renderSheet(); return; }
+  if (!state.settings.apiBaseUrl || !state.settings.model) { sheet.courseError = tr('请先在设置里配置支持图片的 AI 服务'); renderSheet(); return; }
   if (courseRecogController) { try { courseRecogController.abort(); } catch (e) { /* noop */ } }
   const seq = (sheet.courseSeq || 0) + 1;
   sheet.courseSeq = seq;
@@ -1709,7 +1740,7 @@ function cancelCourseRecognition() {
   if (courseRecogController) { try { courseRecogController.abort(); } catch (e) { /* noop */ } courseRecogController = null; }
   ui.sheet.courseSeq = (ui.sheet.courseSeq || 0) + 1;
   ui.sheet.courseBusy = false;
-  ui.sheet.courseError = '已取消识别';
+  ui.sheet.courseError = tr('已取消识别');
   renderSheet();
 }
 
@@ -1762,16 +1793,16 @@ function deleteCourseDraft(index) {
 function confirmCourseImage() {
   if (!requireTimetableUi()) return;
   if (ui.sheet?.type !== 'courses' || !ui.sheet.courseDrafts?.length) return;
-  if (ui.sheet.courseTermDirty) { ui.sheet.courseError = '学期有未保存修改，先更新学期'; renderSheet(); return; }
+  if (ui.sheet.courseTermDirty) { ui.sheet.courseError = tr('学期有未保存修改，先更新学期'); renderSheet(); return; }
   const termStart = document.getElementById('course-term-start')?.value || '';
   const termWeeks = Number(document.getElementById('course-term-weeks')?.value);
   if (!state.term || termStart !== state.term.startDate || termWeeks !== state.term.totalWeeks) {
-    ui.sheet.courseError = '学期有未保存的修改，请先更新学期再确认';
+    ui.sheet.courseError = tr('学期有未保存的修改，请先更新学期再确认');
     renderSheet();
     return;
   }
   if (ui.sheet.courseBase !== app.courses.importVersion()) {
-    ui.sheet.courseError = '课程、学期或作息已变化，请重新识别或核对';
+    ui.sheet.courseError = tr('课程、学期或作息已变化，请重新识别或核对');
     renderSheet();
     return;
   }
@@ -1779,10 +1810,10 @@ function confirmCourseImage() {
     const drafts = ui.sheet.courseDrafts;
     const scheduleDraft = ui.sheet.courseScheduleDraft || null;
     const issues = drafts.map(d => courseDraftIssue(d, { totalWeeks: state.term?.totalWeeks || 0, schedule: scheduleDraft || state.courseSchedule }));
-    if (issues.some(Boolean)) { ui.sheet.courseError = '还有未补全的识别行'; renderSheet(); return; }
+    if (issues.some(Boolean)) { ui.sheet.courseError = tr('还有未补全的识别行'); renderSheet(); return; }
     const result = app.courses.importBatch(drafts, { expected: ui.sheet.courseBase, replaceAll: true, schedule: scheduleDraft });
     closeSheet();
-    toast('已导入 ' + result.value + ' 门课程', contentUndoAction(result.undo, '已恢复原课表与作息'), { persistent: true });
+    toast(tr('已导入') + ' ' + result.value + ' ' + tr('门课程'), contentUndoAction(result.undo, tr('已恢复原课表与作息')), { persistent: true });
     render();
   } catch (e) {
     ui.sheet.courseError = errorMessage(e);
@@ -1811,15 +1842,15 @@ async function handleCourseFile(file) {
   sheet.courseFileName = file.name || '';
   renderSheet();
   try {
-    if (file.size > COURSE_FILE_BYTES) throw new Error('文件超过 200 KB');
+    if (file.size > COURSE_FILE_BYTES) throw new Error(tr('文件超过 200 KB'));
     const buffer = await file.arrayBuffer();
     if (ui.sheet !== sheet || sheet.courseFileSeq !== seq || sheet.courseView !== 'csv' || !timetableOn()) return;
-    if (expected !== app.courses.importVersion()) throw new Error('课程、学期或作息已变化，请重新选择文件。');
+    if (expected !== app.courses.importVersion()) throw new Error(tr('课程、学期或作息已变化，请重新选择文件。'));
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
     catch {
       try { text = new TextDecoder('gbk', { fatal: true }).decode(buffer); }
-      catch { throw new Error('无法读取文字，请将课表另存为 UTF-8 文件。'); }
+      catch { throw new Error(tr('无法读取文字，请将课表另存为 UTF-8 文件。')); }
     }
     if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
     const preview = previewCoursesCsv(text, {
@@ -1856,7 +1887,7 @@ function saveCourseTerm() {
     ui.sheet.courseError = null;
     ui.sheet.coursePreview = null;
     ui.sheet.courseDrafts = null;
-    toast('学期已保存');
+    toast(tr('学期已保存'));
     render();
     renderSheet();
   } catch (e) {
@@ -1869,14 +1900,14 @@ function confirmCourseImport() {
   if (!requireTimetableUi()) return;
   const sheet = ui.sheet;
   if (sheet?.type !== 'courses' || sheet.courseView !== 'csv' || !sheet.coursePreview) return;
-  if (sheet.courseTermDirty) { sheet.courseError = '学期有未保存修改，先更新学期'; renderSheet(); return; }
+  if (sheet.courseTermDirty) { sheet.courseError = tr('学期有未保存修改，先更新学期'); renderSheet(); return; }
   const choice = csvSelection(sheet.coursePreview, sheet.courseReplace);
   if (!choice.allowed) return;
   try {
     const result = app.courses.importBatch(choice.drafts, { expected: sheet.courseBase, replaceAll: choice.replacing });
     closeSheet();
-    toast((choice.replacing ? '已替换为 ' : '已新增 ') + result.value + ' 门课程',
-      contentUndoAction(result.undo, '已恢复原课表'), { persistent: true });
+    toast((choice.replacing ? tr('已替换为') + ' ' : tr('已新增') + ' ') + result.value + ' ' + tr('门课程'),
+      contentUndoAction(result.undo, tr('已恢复原课表')), { persistent: true });
     render();
   } catch (e) {
     sheet.courseError = errorMessage(e);
@@ -1889,7 +1920,7 @@ function confirmCourseImport() {
 function addCourse() {
   if (!requireTimetableUi()) return;
   if (ui.sheet?.type !== 'courses') return;
-  if (ui.sheet.courseTermDirty) { ui.sheet.courseError = '学期有未保存修改，先更新学期'; renderSheet(); return; }
+  if (ui.sheet.courseTermDirty) { ui.sheet.courseError = tr('学期有未保存修改，先更新学期'); renderSheet(); return; }
   try {
     const values = {
       title: document.getElementById('manual-course-title')?.value || '',
@@ -1903,7 +1934,7 @@ function addCourse() {
     };
     app.courses.add([parseCourseManual(values, { totalWeeks: courseTotalWeeks(), schedule: state.courseSchedule })]);
     ui.sheet.courseError = null;
-    toast('已加入课表');
+    toast(tr('已加入课表'));
     render();
     // 提交成功：回到空草稿，不把刚提交的课程名等旧值写回新表单。
     renderSheet({ resetInputs: true });
@@ -1918,7 +1949,7 @@ function deleteCourse(courseId) {
   try {
     const result = app.courses.removeWithUndo(courseId);
     if (ui.sheet?.courseView === 'csv') invalidateCourseImage(false);
-    toast('课程已删除', contentUndoAction(() => { result.undo(); if (ui.sheet?.type === 'courses') renderSheet(); }, '已恢复课程'));
+    toast(tr('课程已删除'), contentUndoAction(() => { result.undo(); if (ui.sheet?.type === 'courses') renderSheet(); }, tr('已恢复课程')));
     render();
     renderSheet();
   } catch (e) { toast(errorMessage(e)); }
@@ -1929,7 +1960,7 @@ function clearCourses() {
   try {
     const result = app.courses.clearWithUndo();
     closeSheet();
-    toast('课表已清空', contentUndoAction(result.undo, '已恢复原课表'), { persistent: true });
+    toast(tr('课表已清空'), contentUndoAction(result.undo, tr('已恢复原课表')), { persistent: true });
     render();
   } catch (e) { toast(errorMessage(e)); }
 }
@@ -2006,12 +2037,12 @@ function onDocumentClick(event) {
   if (target.dataset.nav) { event.preventDefault(); navigate(target.dataset.nav); return; }
   const action = target.dataset.action;
   if (action === 'life-step-tap') { event.preventDefault(); completeSmallStep(target); return; }
-  if (action === 'life-step-reverse') { event.preventDefault(); try { app.steps.undoLast(target.dataset.id || state.life.selectedStepId); render(); toast('已撤销上一次，积分已扣回'); } catch (e) { toast(errorMessage(e)); } return; }
+  if (action === 'life-step-reverse') { event.preventDefault(); try { app.steps.undoLast(target.dataset.id || state.life.selectedStepId); render(); toast(tr('已撤销上一次，积分已扣回')); } catch (e) { toast(errorMessage(e)); } return; }
   if (action === 'life-achievement') { event.preventDefault(); maybeCelebrateWish(true); return; }
   if (action === 'life-achievement-close') { achievementDialog?.close(); return; }
-  if (action === 'life-claim-current') { try { app.rewards.claim(); achievementDialog?.close(); render(); toast('心愿已收进历史。下一份期待，从 0 开始'); } catch (e) { toast(errorMessage(e)); } return; }
-  if (action === 'life-notifications') { try { toast(lifeNative.toggle() ? '日常提醒已开启；后台提醒需允许系统通知' : '日常提醒已关闭'); } catch (e) { toast(errorMessage(e)); } return; }
-  if (action === 'life-overlay') { try { if (!window.RixuNative?.toggleLifeOverlay) throw Error('仅 Android 安装包支持悬浮提示'); const result = JSON.parse(window.RixuNative.toggleLifeOverlay()); toast(result.needsPermission ? '请在系统设置允许悬浮窗，返回后再次点击开启' : result.enabled ? '实验性悬浮提示已开启，需同时开启日常提醒' : '悬浮提示已关闭'); } catch (e) { toast(errorMessage(e)); } return; }
+  if (action === 'life-claim-current') { try { app.rewards.claim(); achievementDialog?.close(); render(); toast(tr('心愿已收进历史。下一份期待，从 0 开始')); } catch (e) { toast(errorMessage(e)); } return; }
+  if (action === 'life-notifications') { try { toast(lifeNative.toggle() ? tr('日常提醒已开启；后台提醒需允许系统通知') : tr('日常提醒已关闭')); } catch (e) { toast(errorMessage(e)); } return; }
+  if (action === 'life-overlay') { try { if (!window.RixuNative?.toggleLifeOverlay) throw Error(tr('仅 Android 安装包支持悬浮提示')); const result = JSON.parse(window.RixuNative.toggleLifeOverlay()); toast(result.needsPermission ? tr('请在系统设置允许悬浮窗，返回后再次点击开启') : result.enabled ? tr('实验性悬浮提示已开启，需同时开启日常提醒') : tr('悬浮提示已关闭')); } catch (e) { toast(errorMessage(e)); } return; }
   if (action === 'life-overlay-test') { window.RixuNative?.testLifeOverlay?.(); return; }
   if (objectiveController.click(target)) { event.preventDefault(); return; }
   if (lifeController.click(target)) { event.preventDefault(); return; }
@@ -2039,7 +2070,7 @@ function onDocumentClick(event) {
       try {
         const removed = app.plans.remove(id);
         closeSheet();
-        toast('计划已删除', async () => { app.plans.restore(removed); render(); });
+        toast(tr('计划已删除'), async () => { app.plans.restore(removed); render(); });
         render();
       } catch (e) { toast(errorMessage(e)); }
       break;
@@ -2058,7 +2089,7 @@ function onDocumentClick(event) {
       try {
         const removed = app.memos.remove(id);
         closeSheet();
-        toast('备忘已删除', async () => { app.memos.restore(removed); render(); });
+        toast(tr('备忘已删除'), async () => { app.memos.restore(removed); render(); });
         render();
       } catch (e) { toast(errorMessage(e)); }
       break;
@@ -2101,7 +2132,7 @@ function onDocumentClick(event) {
       if (!ui.sheet?.courseScheduleCandidate) break;
       ui.sheet.courseScheduleDraft = ui.sheet.courseScheduleCandidate;
       ui.sheet.courseError = null;
-      toast('已选择识别作息，导入课程时一并保存');
+      toast(tr('已选择识别作息，导入课程时一并保存'));
       renderSheet();
       break;
     case 'clear-recognized-schedule':
@@ -2117,7 +2148,7 @@ function onDocumentClick(event) {
         if (ui.sheet.courseView === 'csv') invalidateCourseImage(false);
         else if (reviewed) ui.sheet.courseBase = app.courses.importVersion();
         ui.sheet.courseError = null;
-        toast('已填入参考冬夏作息');
+        toast(tr('已填入参考冬夏作息'));
         render();
         renderSheet();
       }
@@ -2148,7 +2179,7 @@ function onDocumentClick(event) {
       b.innerHTML = visible
         ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.7"/></svg>'
         : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.2A11 11 0 0 1 12 6c6.5 0 10 6 10 6a18 18 0 0 1-3 3.4"/><path d="M6.1 7.4A18 18 0 0 0 2 12s3.5 6 10 6a11 11 0 0 0 4.4-.9"/></svg>';
-      b.setAttribute('aria-label', visible ? '显示 Key' : '隐藏 Key');
+      b.setAttribute('aria-label', visible ? tr('显示 Key') : tr('隐藏 Key'));
       break;
     }
     case 'clear-key':
@@ -2156,7 +2187,7 @@ function onDocumentClick(event) {
       ensureSettingsDraft(false);
       ui.settingsDraft.apiKey = '';
       ui.settingsDraft.clearKey = true;
-      ui.settingsTest = { tone: '', text: '保存设置后清除 Key' };
+      ui.settingsTest = { tone: '', text: tr('保存设置后清除 Key') };
       render();
       break;
     case 'set-theme': changeAppearance('theme', value); break;
@@ -2200,14 +2231,14 @@ async function prepareLedgerImages(files) {
   if (!owner || owner.type !== 'ledger') return;
   owner.error = null;
   const chosen = Array.from(files || []);
-  if (chosen.length + owner.images.length > 6) { owner.error = '一次最多选择 6 张图片'; renderSheet(); return; }
+  if (chosen.length + owner.images.length > 6) { owner.error = tr('一次最多选择 6 张图片'); renderSheet(); return; }
   owner.busy = true; renderSheet();
   try {
     for (const file of chosen) {
       const image = await prepareCourseImage(file, { isCurrent: () => ui.sheet === owner && token === ledgerPreparing });
       if (ui.sheet !== owner || token !== ledgerPreparing) { releaseCourseImage(image); return; }
       if ([...owner.images, image].reduce((sum, img) => sum + img.dataUrl.length, 0) > 1_400_000) {
-        releaseCourseImage(image); throw Error('这批图片太大，请减少张数或裁剪后重试');
+        releaseCourseImage(image); throw Error(tr('这批图片太大，请减少张数或裁剪后重试'));
       }
       owner.images.push({ ...image, name: file.name });
     }
@@ -2236,7 +2267,7 @@ function ledgerEntryValues(data, prefix = '') {
 function submitLedger(form) {
   const data = new FormData(form), kind = form.dataset.form;
   try {
-    if (kind === 'ledger-month') { const month = String(data.get('month')); if (!validDate(month + '-01')) throw Error('请选择有效月份'); ui.ledgerMonth = month; ui.ledgerLimit = 40; render(); return; }
+    if (kind === 'ledger-month') { const month = String(data.get('month')); if (!validDate(month + '-01')) throw Error(tr('请选择有效月份')); ui.ledgerMonth = month; ui.ledgerLimit = 40; render(); return; }
     if (kind === 'ledger-images') { void prepareLedgerImages(form.querySelector('[type="file"]')?.files); return; }
     if (kind === 'ledger-account') {
       const values = { name: String(data.get('name') || ''), currency: String(data.get('currency') || ''), openingBalanceCents: parseLedgerAmount(String(data.get('openingBalance') || '0'), { signed: true }) };
@@ -2255,7 +2286,7 @@ function submitLedger(form) {
       const values = ui.sheet.candidates.flatMap((candidate, i) => candidate.selected ? [ledgerEntryValues(data, 'candidates.' + i + '.')] : []);
       app.ledger.confirmBatch(values);
     } else return;
-    closeSheet(); toast('账本已保存'); render();
+    closeSheet(); toast(tr('账本已保存')); render();
   } catch (e) { if (kind === 'ledger-batch' && ui.sheet) { ui.sheet.error = errorMessage(e); renderSheet(); } else setFormError(errorMessage(e)); }
 }
 function handleLedgerAction(action, id) {
@@ -2274,7 +2305,7 @@ function handleLedgerAction(action, id) {
       openSheet({ type: 'ledger-delete', id, account: action === 'ledger-delete-account' });
     } else if (action === 'ledger-confirm-delete') {
       if (ui.sheet.account) app.ledger.removeAccount(ui.sheet.id); else app.ledger.remove(ui.sheet.id);
-      closeSheet(); toast('已删除'); render();
+      closeSheet(); toast(tr('已删除')); render();
     }
   } catch (e) { if (ui.sheet) setFormError(errorMessage(e)); else toast(errorMessage(e)); }
 }
@@ -2287,7 +2318,7 @@ function handleImportantDayAction(action, id) {
     else if (action === 'delete-important-day' && importantDay) openSheet({ type: 'important-day-delete', importantDay });
     else if (action === 'confirm-delete-important-day') {
       const removed = app.importantDays.remove(id); closeSheet();
-      toast('重要日已删除', () => { app.importantDays.restore(removed); render(); }); render();
+      toast(tr('重要日已删除'), () => { app.importantDays.restore(removed); render(); }); render();
     }
   } catch (e) { setFormError(errorMessage(e)); }
 }
@@ -2295,7 +2326,7 @@ function submitImportantDay(form) {
   try {
     const values = Object.fromEntries(new FormData(form));
     if (form.dataset.mode === 'edit') app.importantDays.update(form.dataset.id, values); else app.importantDays.create(values);
-    closeSheet(); toast('重要日已保存'); render();
+    closeSheet(); toast(tr('重要日已保存')); render();
   } catch (e) { setFormError(errorMessage(e)); }
 }
 const reminderController = createPlanReminderController({
@@ -2322,8 +2353,8 @@ function syncNativeReminders(force = false) {
       catch (e) { if (days === 1 || !/256/.test(e.message)) throw e; }
     }
     if (result?.ok) nativeReminderSnapshot = snapshot;
-    else if (result?.error !== 'UNSUPPORTED') throw Error(result?.error || '系统提醒同步失败');
-  } catch (e) { toast('系统提醒未同步：' + errorMessage(e)); }
+    else if (result?.error !== 'UNSUPPORTED') throw Error(result?.error || tr('系统提醒同步失败'));
+  } catch (e) { toast(tr('系统提醒未同步：') + errorMessage(e)); }
 }
 function saveReminderSettings() {
   try {
@@ -2332,8 +2363,8 @@ function saveReminderSettings() {
     app.store.update(s => { s.settings.reminderEnabled = enabled; s.settings.reminderLeadMin = leadMin; }, { requirePersist: true });
     if (enabled) {
       const result = reminderController.requestPermission();
-      toast(result.error === 'UNSUPPORTED' ? '前台提醒已开启；网页关闭后无法提醒' : result.enabled ? '计划提醒已开启' : '前台提醒已开启，请允许系统通知');
-    } else toast('计划提醒已关闭');
+      toast(result.error === 'UNSUPPORTED' ? tr('前台提醒已开启；网页关闭后无法提醒') : result.enabled ? tr('计划提醒已开启') : tr('前台提醒已开启，请允许系统通知'));
+    } else toast(tr('计划提醒已关闭'));
     syncNativeReminders(true); checkReminders(); render();
   } catch (e) { toast(errorMessage(e)); }
 }
@@ -2362,7 +2393,7 @@ function onDocumentInput(event) {
     ui.sheet.importText = target.value;
     ui.sheet.importFileName = '';
     const fileStatus = OVERLAY.querySelector('[data-backup-status]');
-    if (fileStatus) fileStatus.textContent = 'JSON 已编辑，请点击检查 JSON';
+    if (fileStatus) fileStatus.textContent = tr('JSON 已编辑，请点击检查 JSON');
     if (ui.sheet.importPreview) {
       ui.sheet.importPreview = null;
       ui.sheet.error = null;
@@ -2472,6 +2503,7 @@ function onDocumentClickChips(event) {
 }
 
 function onDocumentChange(event) {
+  if (event.target.id === 'display-language') { changeLanguage(event.target); return; }
   if (event.target.matches?.('.palette-choice input:checked')) {
     changeAppearance('palette', event.target.value);
     return;
@@ -2607,6 +2639,7 @@ function back() {
 }
 
 function init() {
+  setLanguage(document.documentElement.lang);
   const missing = capabilityMissing();
   if (missing.length) { renderUnsupported(missing); return; }
   if (!location.hash) {
@@ -2623,12 +2656,13 @@ function init() {
   try {
     app = createRixu();
   } catch (e) {
-    ROOT.innerHTML = '<main><div class="empty"><div class="empty-title">启动失败</div><p class="empty-body">' + esc(errorMessage(e)) + '</p></div></main>';
+    ROOT.innerHTML = '<main><div class="empty"><div class="empty-title">' + tr('启动失败') + '</div><p class="empty-body">' + esc(errorMessage(e)) + '</p></div></main>';
     return;
   }
   state = app.store.getState();
   status = app.store.getStatus();
   ensureSettingsDraft(true);
+  applyLanguage(state.settings.language);
   applyTheme();
   render({ animate: true });
   app.store.subscribe(onStoreChange);
@@ -2636,7 +2670,7 @@ function init() {
   reminderTimer = setInterval(checkReminders, 15000);
   checkReminders();
   window.addEventListener('maolingrixu:reminder-permission', event => {
-    toast(event.detail?.granted ? '系统通知已允许' : '系统通知未允许，仍可使用前台弹窗'); syncNativeReminders(true);
+    toast(event.detail?.granted ? tr('系统通知已允许') : tr('系统通知未允许，仍可使用前台弹窗')); syncNativeReminders(true);
   });
   window.addEventListener('maolingrixu:life-open', event => {
     const route = event.detail?.route;

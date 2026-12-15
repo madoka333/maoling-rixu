@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert, AppError } from '../core/errors.js';
 import { id } from '../core/id.js';
 import { validDate } from '../core/date.js';
@@ -12,11 +13,11 @@ export { parseCoursesCsv, previewCoursesCsv, csvSelection } from './course-csv.j
 const DAY_NAMES = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 export function normalizeCourseDrafts(drafts, { totalWeeks, schedule = null } = {}) {
-  assert(Number.isInteger(totalWeeks) && totalWeeks >= 1, '先设置学期总周数');
-  assert(Array.isArray(drafts) && drafts.length > 0, '没有可导入的课程');
+  assert(Number.isInteger(totalWeeks) && totalWeeks >= 1, tr('先设置学期总周数'));
+  assert(Array.isArray(drafts) && drafts.length > 0, tr('没有可导入的课程'));
   const out = [];
   for (const raw of drafts) out.push(courseFields(raw, { totalWeeks }, schedule));
-  assert(out.length <= 200, '课程不能超过 200 门');
+  assert(out.length <= 200, tr('课程不能超过 200 门'));
   return out;
 }
 
@@ -74,17 +75,17 @@ export function courseOccurrenceBlocks(courses, dates, term, schedule = null) {
 export function weeksLabel(weeks) {
   const sorted = [...weeks].sort((a, b) => a - b);
   if (!sorted.length) return '';
-  if (sorted.every((n, i) => n === i + 1)) return '1–' + sorted.length + ' 周';
+  if (sorted.every((n, i) => n === i + 1)) return '1–' + sorted.length + ' ' + tr('周');
   const odd = sorted.every(n => n % 2 === 1), even = sorted.every(n => n % 2 === 0);
   if ((odd || even) && sorted.length > 1 && sorted[sorted.length - 1] === sorted.length * 2 - (odd ? 1 : 0))
-    return '1–' + sorted[sorted.length - 1] + (odd ? ' 单周' : ' 双周');
-  return sorted.join(',') + ' 周';
+    return '1–' + sorted[sorted.length - 1] + (odd ? ' ' + tr('单周') : ' ' + tr('双周'));
+  return sorted.join(',') + ' ' + tr('周');
 }
-export function dayLabel(weekday) { return DAY_NAMES[weekday] || ''; }
+export function dayLabel(weekday) { return tr(DAY_NAMES[weekday] || ''); }
 
 export async function recognizeCoursesFromImage(input, { recognizer, totalWeeks } = {}) {
   if (typeof recognizer !== 'function') {
-    throw new AppError('UNSUPPORTED', '图片识别尚未接入');
+    throw new AppError('UNSUPPORTED', tr('图片识别尚未接入'));
   }
   const drafts = await recognizer(input);
   return normalizeCourseDrafts(drafts, { totalWeeks });
@@ -92,7 +93,7 @@ export async function recognizeCoursesFromImage(input, { recognizer, totalWeeks 
 
 export function courseDraftIssue(draft, { totalWeeks, schedule = null } = {}) {
   try { courseFields(draft, { totalWeeks }, schedule); return ''; }
-  catch (e) { return e.message || '课程信息不完整'; }
+  catch (e) { return e.message || tr('课程信息不完整'); }
 }
 
 export function createCourses(store, clock = Date.now, { imageRecognizer } = {}) {
@@ -109,8 +110,8 @@ export function createCourses(store, clock = Date.now, { imageRecognizer } = {})
   function writeCourses(drafts, { append = false, schedule = null, requirePersist = false } = {}) {
     requireTimetable(store.getState());
     const term = currentTerm();
-    assert(term, '先设置学期', 'NO_TERM');
-    assert(!append || !schedule, '追加时请使用现有作息');
+    assert(term, tr('先设置学期'), 'NO_TERM');
+    assert(!append || !schedule, tr('追加时请使用现有作息'));
     const clean = schedule ?? currentSchedule();
     const fields = normalizeCourseDrafts(drafts, { totalWeeks: term.totalWeeks, schedule: clean });
     const now = clock();
@@ -136,7 +137,7 @@ export function createCourses(store, clock = Date.now, { imageRecognizer } = {})
     const value = commit();
     const revision = store.getStatus().revision;
     return { value, undo() {
-      assert(revision === store.getStatus().revision, '数据已经变化，无法撤回这次课表修改', 'STALE');
+      assert(revision === store.getStatus().revision, tr('数据已经变化，无法撤回这次课表修改'), 'STALE');
       store.update(s => {
         s.courses = courses;
         s.courseSchedule = courseSchedule;
@@ -145,14 +146,14 @@ export function createCourses(store, clock = Date.now, { imageRecognizer } = {})
   }
 
   function importBatch(drafts, { expected, replaceAll = false, schedule = null } = {}) {
-    assert(expected === importVersion(), '课程、学期或作息已经变化，请重新核对后导入', 'STALE');
+    assert(expected === importVersion(), tr('课程、学期或作息已经变化，请重新核对后导入'), 'STALE');
     const clean = schedule == null ? null : validateCourseSchedule(schedule);
     return withUndo(() => writeCourses(drafts, { append: replaceAll !== true, schedule: clean, requirePersist: true }));
   }
   function remove(courseId) {
     requireTimetable(store.getState());
     const found = (store.getState().courses || []).find(c => c.id === courseId);
-    assert(found, '课程已不存在', 'NOT_FOUND');
+    assert(found, tr('课程已不存在'), 'NOT_FOUND');
     store.update(s => { s.courses = s.courses.filter(c => c.id !== courseId); }, { requirePersist: true });
     return found;
   }

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 export const COURSE_IMAGE_MAX_SOURCE = 8 * 1024 * 1024;
 export const COURSE_IMAGE_MAX_PIXELS = 16_000_000;
 export const COURSE_IMAGE_MAX_EDGE = 2000;
@@ -7,7 +8,7 @@ const TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 function dataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('图片读取失败'));
+    reader.onerror = () => reject(new Error(tr('图片读取失败')));
     reader.onload = () => resolve(String(reader.result || ''));
     reader.readAsDataURL(blob);
   });
@@ -20,7 +21,7 @@ function loadImage(url) {
       if (typeof img.decode === 'function') img.decode().then(() => resolve(img), () => resolve(img));
       else resolve(img);
     };
-    img.onerror = () => reject(new Error('无法解码图片，请换一张 JPEG/PNG/WebP'));
+    img.onerror = () => reject(new Error(tr('无法解码图片，请换一张 JPEG/PNG/WebP')));
     img.src = url;
   });
 }
@@ -44,11 +45,11 @@ async function decodeSource(file) {
 }
 function canvasBlob(canvas, quality) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('图片压缩失败')), 'image/jpeg', quality);
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error(tr('图片压缩失败'))), 'image/jpeg', quality);
   });
 }
 function cancelError() {
-  const error = new Error('已取消图片准备');
+  const error = new Error(tr('已取消图片准备'));
   error.code = 'CANCELLED';
   return error;
 }
@@ -100,28 +101,28 @@ export async function readImageHeaderDimensions(file) {
 }
 
 export async function prepareCourseImage(file, { isCurrent } = {}) {
-  if (!file) throw new Error('没有选择图片');
-  if (!TYPES.includes(file.type)) throw new Error('只支持 JPEG、PNG 或 WebP 图片');
-  if (file.size > COURSE_IMAGE_MAX_SOURCE) throw new Error('源图片超过 8 MB，请先裁剪或压缩');
+  if (!file) throw new Error(tr('没有选择图片'));
+  if (!TYPES.includes(file.type)) throw new Error(tr('只支持 JPEG、PNG 或 WebP 图片'));
+  if (file.size > COURSE_IMAGE_MAX_SOURCE) throw new Error(tr('源图片超过 8 MB，请先裁剪或压缩'));
   ensureCurrent(isCurrent);
   const header = await readImageHeaderDimensions(file);
   ensureCurrent(isCurrent);
-  if (!header || !header.width || !header.height) throw new Error('无法读取图片尺寸，请换一张图片');
-  if (header.width * header.height > COURSE_IMAGE_MAX_PIXELS) throw new Error('图片超过 1600 万像素，请先裁剪');
+  if (!header || !header.width || !header.height) throw new Error(tr('无法读取图片尺寸，请换一张图片'));
+  if (header.width * header.height > COURSE_IMAGE_MAX_PIXELS) throw new Error(tr('图片超过 1600 万像素，请先裁剪'));
   const decoded = await decodeSource(file);
   const canvas = document.createElement('canvas');
   let width, height;
   try {
     ensureCurrent(isCurrent);
-    if (!decoded.width || !decoded.height) throw new Error('图片尺寸无效');
-    if (decoded.width * decoded.height > COURSE_IMAGE_MAX_PIXELS) throw new Error('图片超过 1600 万像素，请先裁剪');
+    if (!decoded.width || !decoded.height) throw new Error(tr('图片尺寸无效'));
+    if (decoded.width * decoded.height > COURSE_IMAGE_MAX_PIXELS) throw new Error(tr('图片超过 1600 万像素，请先裁剪'));
     const scale = Math.min(1, COURSE_IMAGE_MAX_EDGE / Math.max(decoded.width, decoded.height));
     width = Math.max(1, Math.round(decoded.width * scale));
     height = Math.max(1, Math.round(decoded.height * scale));
     Object.assign(canvas, { width, height });
     // The JPEG is opaque. Avoid allocating a second plane for transparency.
     const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw new Error('浏览器不支持图片压缩');
+    if (!context) throw new Error(tr('浏览器不支持图片压缩'));
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, width, height);
     context.drawImage(decoded.source, 0, 0, width, height);
@@ -136,7 +137,7 @@ export async function prepareCourseImage(file, { isCurrent } = {}) {
     if (blob.size <= COURSE_IMAGE_MAX_COMPRESSED) break;
   }
   ensureCurrent(isCurrent);
-  if (!blob || blob.size > COURSE_IMAGE_MAX_COMPRESSED) throw new Error('压缩后仍超过 1 MB，请裁剪图片');
+  if (!blob || blob.size > COURSE_IMAGE_MAX_COMPRESSED) throw new Error(tr('压缩后仍超过 1 MB，请裁剪图片'));
   const compressed = await dataUrl(blob);
   ensureCurrent(isCurrent);
   // 预览用短小的 blob: URL：抽屉每次重绘都要重新解析 HTML，内嵌 MB 级 data URL 会拖慢每一次 renderSheet。

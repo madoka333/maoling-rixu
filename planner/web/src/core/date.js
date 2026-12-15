@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from './errors.js';
 const pad = n => String(n).padStart(2, '0');
 export function localDate(now = new Date()) {
@@ -14,7 +15,7 @@ export function validDate(date) {
 }
 export const validTime = t => typeof t === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
 export function startMs(plan) {
-  assert(validDate(plan.date) && validTime(plan.start), '日期或时间无效');
+  assert(validDate(plan.date) && validTime(plan.start), tr('日期或时间无效'));
   const [y, m, d] = plan.date.split('-').map(Number);
   const [h, min] = plan.start.split(':').map(Number);
   // Stored plans may come from another timezone. A local DST gap must not make
@@ -25,7 +26,7 @@ export const isScheduled = plan => Boolean(plan && validDate(plan.date) && valid
   && Number.isInteger(plan.durationMin) && plan.durationMin >= 5);
 export const endMs = p => startMs(p) + p.durationMin * 60000;
 export function addDays(date, n) {
-  assert(validDate(date), '日期无效');
+  assert(validDate(date), tr('日期无效'));
   const [y, m, d] = date.split('-').map(Number);
   return localDate(new Date(y, m - 1, d + n, 12));
 }

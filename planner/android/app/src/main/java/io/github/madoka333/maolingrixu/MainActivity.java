@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
                     return true;
                 } catch (Exception e) {
                     fileChooserCallback = null;
-                    Toast.makeText(MainActivity.this, "没有可打开文件选择器的应用", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, NativeText.get(MainActivity.this, "没有可打开文件选择器的应用"), Toast.LENGTH_SHORT).show();
                     return false;
                 }
             }
@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
             } catch (Exception ignored) {
-                Toast.makeText(this, "没有可打开这个链接的应用", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, NativeText.get(MainActivity.this, "没有可打开这个链接的应用"), Toast.LENGTH_SHORT).show();
             }
             return true;
         }

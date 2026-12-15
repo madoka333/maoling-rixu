@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { addDays, localDate, occursOn, isDoneOn, isScheduled, startMs, validDate } from '../core/date.js';
 import { assert } from '../core/errors.js';
 import { planFields } from '../domain/validation.js';
@@ -9,12 +10,12 @@ export const NATIVE_REMINDER_LIMIT = 256;
 const MAX_LEAD_MIN = 1440;
 function timing(now, leadMin) {
   const ms = +new Date(now);
-  assert(Number.isFinite(ms) && validDate(localDate(new Date(ms))), '提醒时间无效');
-  assert(Number.isInteger(leadMin) && leadMin >= 0 && leadMin <= MAX_LEAD_MIN, '提前提醒应为 0–1440 分钟整数');
+  assert(Number.isFinite(ms) && validDate(localDate(new Date(ms))), tr('提醒时间无效'));
+  assert(Number.isInteger(leadMin) && leadMin >= 0 && leadMin <= MAX_LEAD_MIN, tr('提前提醒应为 0–1440 分钟整数'));
   return ms;
 }
 function validPlans(plans) {
-  assert(Array.isArray(plans), '提醒计划列表无效');
+  assert(Array.isArray(plans), tr('提醒计划列表无效'));
   return plans.flatMap(plan => {
     try {
       if (!plan || typeof plan.id !== 'string' || !/^pl_[A-Za-z0-9_-]{1,96}$/.test(plan.id)
@@ -51,11 +52,11 @@ export function duePlanReminders(plans, now = new Date(), leadMin = 5) {
  */
 export function buildNativePlanReminders(plans, now = new Date(), leadMin = 5, horizonDays = 30) {
   const ms = timing(now, leadMin);
-  assert(Number.isInteger(horizonDays) && horizonDays >= 1 && horizonDays <= 30, '原生提醒范围应为 1–30 天');
+  assert(Number.isInteger(horizonDays) && horizonDays >= 1 && horizonDays <= 30, tr('原生提醒范围应为 1–30 天'));
   const end = addDays(localDate(new Date(ms)), horizonDays);
   const [y, m, d] = end.split('-').map(Number);
   const reminders = occurrences(validPlans(plans), ms, leadMin, +new Date(y, m - 1, d) - 1);
-  assert(reminders.length <= NATIVE_REMINDER_LIMIT, '原生提醒超过 256 条，请缩短同步天数');
+  assert(reminders.length <= NATIVE_REMINDER_LIMIT, tr('原生提醒超过 256 条，请缩短同步天数'));
   return { version: 1, reminders };
 }
 
@@ -66,7 +67,7 @@ export function buildNativePlanReminders(plans, now = new Date(), leadMin = 5, h
  */
 export function createPlanReminderController({ onReminder, storage = () => globalThis.localStorage,
   isForeground = () => globalThis.document?.visibilityState === 'visible', native = () => globalThis.RixuNative } = {}) {
-  assert(typeof onReminder === 'function', '需要提供前台提醒回调');
+  assert(typeof onReminder === 'function', tr('需要提供前台提醒回调'));
   const seen = new Map(), pending = new Set();
   try {
     const rows = JSON.parse(storage()?.getItem(REMINDER_STORAGE_KEY) ?? '[]');
@@ -128,7 +129,7 @@ export function createPlanReminderController({ onReminder, storage = () => globa
     // 测试按钮可直接调用，不新增计划，也不写入去重状态。
     test(now = new Date()) {
       const ms = timing(now, 0);
-      return onReminder({ key: 'preview', id: null, title: '提醒弹窗测试', date: localDate(new Date(ms)),
+      return onReminder({ key: 'preview', id: null, title: tr('提醒弹窗测试'), date: localDate(new Date(ms)),
         start: null, startAt: ms, triggerAt: ms, preview: true });
     }
   };
@@ -138,14 +139,14 @@ export function createPlanReminderController({ onReminder, storage = () => globa
  * onOpen 接收 {id,date,start,key}，由主线程决定路由；无需浏览器通知权限。
  */
 export function showPlanReminderDialog(reminder, { document = globalThis.document, onOpen } = {}) {
-  assert(document?.body, '前台对话框需要文档');
+  assert(document?.body, tr('前台对话框需要文档'));
   const dialog = document.createElement('dialog'), previous = document.activeElement;
   dialog.className = 'panel';
-  dialog.setAttribute('aria-label', '计划提醒');
-  dialog.innerHTML = '<div class="panel-body"><h2>计划提醒</h2><p>' + esc(reminder.title) + '</p><p class="sub">' +
-    esc(reminder.preview ? '前台提醒可以正常显示。' : `${reminder.date} ${reminder.start} 开始`) + '</p>' +
-    (reminder.id && onOpen ? btn('查看计划', { action: 'open-reminder-plan', variant: 'primary' }) : '') +
-    btn('知道了', { action: 'dismiss-plan-reminder' }) + '</div>';
+  dialog.setAttribute('aria-label', tr('计划提醒'));
+  dialog.innerHTML = '<div class="panel-body"><h2>' + tr('计划提醒') + '</h2><p>' + esc(reminder.title) + '</p><p class="sub">' +
+    esc(reminder.preview ? tr('前台提醒可以正常显示。') : tr('{0} {1} 开始', reminder.date, reminder.start)) + '</p>' +
+    (reminder.id && onOpen ? btn(tr('查看计划'), { action: 'open-reminder-plan', variant: 'primary' }) : '') +
+    btn(tr('知道了'), { action: 'dismiss-plan-reminder' }) + '</div>';
   return new Promise((resolve, reject) => {
     const close = () => { dialog.remove(); if (previous?.isConnected) previous.focus(); resolve(); };
     dialog.addEventListener('close', close, { once: true });

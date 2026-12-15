@@ -35,3 +35,26 @@
   .palette-choice input:checked + .palette-tile, .appearance .seg-btn.active { outline: 2px solid Highlight; }
   .palette-stripe { forced-color-adjust: none; }
 }
+
+.language-picker { margin-bottom: 14px; }
+.language-picker select { min-height: 46px; font-family: var(--font-sans); }
+html:not(:lang(zh)) .nav-item .nav-label { font-family: var(--font-sans); letter-spacing: normal; }
+html:not(:lang(zh)) .rail-word { text-align: center; line-height: 1.16; }
+html:not(:lang(zh)) :is(h1, h2, h3, button, .btn, .settings-note, .field-label, .rail-settings) {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  html:not(:lang(zh)) .nav-item { padding-inline: 2px; }
+  html:not(:lang(zh)) .btn { white-space: normal; line-height: 1.25; }
+}
+html:lang(de) .rail-foot .rail-settings { flex-direction: column; gap: 2px; font-size: 11px; }
+.home-page .tl-check { margin-inline: 0; }
+@media (max-width: 460px) {
+  html:not(:lang(zh)) .life-steps-head-title .eyebrow { display: none; }
+}
+@media (max-width: 360px) {
+  html:not(:lang(zh)) .life-steps-head { gap: 6px; }
+  html:not(:lang(zh)) .life-steps-head-title b { font-size: 18px; }
+  html:not(:lang(zh)) :is(.life-steps-back, .life-steps-manage) { padding-inline: 6px; gap: 3px; }
+}

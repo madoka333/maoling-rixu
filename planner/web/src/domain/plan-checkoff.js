@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { localDate } from '../core/date.js';
 import { id } from '../core/id.js';
 import { effortContext } from './objectives.js';
@@ -21,10 +22,10 @@ export function completionDraft(state, plan, requestedDate, today = localDate())
 
 export function completionUnits(value) {
   const raw = value.trim();
-  if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) throw Error('请输入 0–100000 分，最多两位小数');
+  if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) throw Error(tr('请输入 0–100000 分，最多两位小数'));
   const [whole, fraction = ''] = raw.split('.');
   const units = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  if (!Number.isSafeInteger(units) || units > 10_000_000) throw Error('本次积分不能超过 100000 分');
+  if (!Number.isSafeInteger(units) || units > 10_000_000) throw Error(tr('本次积分不能超过 100000 分'));
   return units;
 }
 
@@ -42,7 +43,7 @@ export function commitCompletion(app, draft, units = 0, effort = null) {
   return {
     units: receipt?.units ?? 0,
     undo: () => {
-      if (!receipt || currentReceipt()?.id !== receipt.id) throw Error('这次完成记录已变化，保留最新状态');
+      if (!receipt || currentReceipt()?.id !== receipt.id) throw Error(tr('这次完成记录已变化，保留最新状态'));
       app.plans.setDone(planId, false, date);
     }
   };

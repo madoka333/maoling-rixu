@@ -1,3 +1,4 @@
+import { language, tr } from '../i18n/index.js';
 import { icon } from './icons.js';
 import { escape, humanDuration, dateCn, monthCn, dayNumber, weekday, stampDate } from './format.js';
 import { BRAND_NAME, BRAND_MARK, BRAND_SUB } from './brand.js';
@@ -33,15 +34,15 @@ export function chip(text, tone = '', extra = '') {
 
 export function topbar(ctx) {
   const configured = Boolean(ctx.state.settings.apiBaseUrl && ctx.state.settings.model);
-  const label = !configured ? 'AI 未配置' : ctx.ui.aiError ? 'AI 需检查' : 'AI 就绪';
+  const label = !configured ? tr('AI 未配置') : ctx.ui.aiError ? tr('AI 需检查') : tr('AI 就绪');
   const tone = !configured ? '' : ctx.ui.aiError ? 'error' : 'ready';
   return '<header class="topbar"><div class="topbar-inner">' +
-    '<a class="brand" href="#/today" aria-label="' + BRAND_NAME + '首页"><span class="brand-seal">' + BRAND_MARK + '</span>' +
-    '<span class="brand-name">' + BRAND_NAME + '</span><span class="brand-sub">' + BRAND_SUB + '</span></a>' +
+    '<a class="brand" href="#/today" aria-label="' + tr(BRAND_NAME) + ' · ' + tr('首页') + '"><span class="brand-seal">' + BRAND_MARK + '</span>' +
+    '<span class="brand-name">' + tr(BRAND_NAME) + '</span><span class="brand-sub">' + (language() === 'zh-CN' ? BRAND_SUB : '') + '</span></a>' +
     '<div class="topbar-right">' +
-    (configured ? '<a class="ai-chip ' + tone + '" href="#/ai" aria-label="AI 服务状态，' + esc(label) + '"><span class="dot"></span>' + esc(label) + '</a>' : '') +
-    '<a class="home-settings" href="#/settings" aria-label="设置">' + icon('settings', 19) + '</a>' +
-    '<a class="btn btn-sm" href="#/more" aria-label="更多功能" title="更多功能">更多</a>' +
+    (configured ? '<a class="ai-chip ' + tone + '" href="#/ai" aria-label="' + tr('AI 服务状态，') + esc(label) + '"><span class="dot"></span>' + esc(label) + '</a>' : '') +
+    '<a class="home-settings" href="#/settings" aria-label="' + tr('设置') + '">' + icon('settings', 19) + '</a>' +
+    '<a class="btn btn-sm" href="#/more" aria-label="' + tr('更多功能') + '" title="' + tr('更多功能') + '">' + tr('更多') + '</a>' +
     '</div></div></header>';
 }
 
@@ -52,38 +53,45 @@ const NAV = [
   ['ai', 'AI 建议', 'ai']
 ];
 
+// The rail and the phone bar each have five narrow, fixed touch targets.
+function navLabel(key, label) {
+  if (key === 'today' && language() === 'fr') return 'Jour';
+  if (key === 'ai' && language() !== 'zh-CN') return { en: 'AI', ja: 'AI', de: 'KI', fr: 'IA' }[language()];
+  return tr(label);
+}
+
 export function bottomNav(route) {
   const links = NAV.map(([key, label, iconName]) => {
     const active = route === key || key === 'plans' && route === 'goals';
     return '<a class="nav-item' + (active ? ' active' : '') + '" href="#/' + key + '"' +
-      (active ? ' aria-current="page"' : '') + '>' +
+      (active ? ' aria-current="page"' : '') + ' aria-label="' + esc(tr(label)) + '">' +
       '<span class="nav-icon">' + icon(iconName, 20) + '</span>' +
-      '<span class="nav-label">' + label + '</span></a>';
+      '<span class="nav-label">' + navLabel(key, label) + '</span></a>';
   });
-  links.splice(2, 0, '<button type="button" class="nav-item nav-action" data-action="capture" aria-label="新建计划、日常、小步或备忘">' +
+  links.splice(2, 0, '<button type="button" class="nav-item nav-action" data-action="capture" aria-label="' + tr('新建计划、日常、小步或备忘') + '">' +
     '<span class="nav-action-btn">' + icon('plus', 19) + '</span>' +
-    '<span class="nav-label">记录</span></button>');
-  return '<nav class="bottom-nav" aria-label="主导航"><div class="bottom-nav-inner">' + links.join('') + '</div></nav>';
+    '<span class="nav-label">' + (language() === 'fr' ? 'Créer' : tr('记录')) + '</span></button>');
+  return '<nav class="bottom-nav" aria-label="' + tr('主导航') + '"><div class="bottom-nav-inner">' + links.join('') + '</div></nav>';
 }
 
 export function sideRail(ctx) {
   const configured = Boolean(ctx.state.settings.apiBaseUrl && ctx.state.settings.model);
-  const aiLabel = !configured ? 'AI 未配置' : ctx.ui.aiError ? 'AI 需检查' : 'AI 就绪';
+  const aiLabel = !configured ? tr('AI 未配置') : ctx.ui.aiError ? tr('AI 需检查') : tr('AI 就绪');
   const now = ctx.now || new Date();
   const date = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
   const links = NAV.map(([key, label, iconName]) => {
     const active = ctx.ui.route === key || key === 'plans' && ctx.ui.route === 'goals';
     return '<a class="rail-link' + (active ? ' active' : '') + '" href="#/' + key + '"' +
-      (active ? ' aria-current="page"' : '') + '><span class="rail-link-icon">' + icon(iconName, 19) + '</span><span>' + label + '</span></a>';
+      (active ? ' aria-current="page"' : '') + ' aria-label="' + esc(tr(label)) + '"><span class="rail-link-icon">' + icon(iconName, 19) + '</span><span>' + navLabel(key, label) + '</span></a>';
   }).join('');
-  return '<aside class="side-rail" aria-label="工作台导航">' +
-    '<a class="rail-brand" href="#/today" aria-label="' + BRAND_NAME + '首页"><span class="rail-seal">' + BRAND_MARK + '</span><span class="rail-word">' + BRAND_NAME + '</span></a>' +
+  return '<aside class="side-rail" aria-label="' + tr('工作台导航') + '">' +
+    '<a class="rail-brand" href="#/today" aria-label="' + tr(BRAND_NAME) + ' · ' + tr('首页') + '"><span class="rail-seal">' + BRAND_MARK + '</span><span class="rail-word">' + tr(BRAND_NAME) + '</span></a>' +
     '<div class="rail-meta"><span>TODAY</span><b>' + stampDate(date).slice(5) + '</b></div>' +
     '<nav class="rail-nav">' + links + '</nav>' +
-    '<button type="button" class="rail-capture" data-action="capture">' + icon('plus', 18) + '<span>记录</span></button>' +
+    '<button type="button" class="rail-capture" data-action="capture">' + icon('plus', 18) + '<span>' + tr('记录') + '</span></button>' +
     '<div class="rail-foot">' + (configured ? '<a class="rail-ai ' + (ctx.ui.aiError ? 'error' : 'ready') + '" href="#/ai"><span class="dot"></span>' + esc(aiLabel) + '</a>' : '') +
-    '<a class="rail-settings" href="#/settings" aria-label="设置">' + icon('settings', 17) + ' 设置</a>' +
-    '<a class="rail-settings" href="#/more" aria-label="更多功能">更多</a></div></aside>';
+    '<a class="rail-settings" href="#/settings" aria-label="' + tr('设置') + '">' + icon('settings', 17) + ' ' + tr('设置') + '</a>' +
+    '<a class="rail-settings" href="#/more" aria-label="' + tr('更多功能') + '">' + tr('更多') + '</a></div></aside>';
 }
 
 export function dateBlock(now = new Date()) {
@@ -144,7 +152,7 @@ export function sheet({ title = '', sub = '', body = '', footer = '', className 
   return '<div class="sheet-layer"><div class="sheet-backdrop" data-action="close-sheet"></div>' +
     '<section class="sheet ' + className + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" tabindex="-1">' +
     '<header class="sheet-head"><div><h2>' + title + '</h2>' + (sub ? '<div class="sheet-sub">' + sub + '</div>' : '') + '</div>' +
-    '<button type="button" class="icon-btn sheet-close" data-action="close-sheet" aria-label="关闭">' + icon('x', 19) + '</button></header>' +
+    '<button type="button" class="icon-btn sheet-close" data-action="close-sheet" aria-label="' + tr('关闭') + '">' + icon('x', 19) + '</button></header>' +
     '<div class="sheet-body">' + body + '</div>' +
     (footer ? '<footer class="sheet-foot">' + footer + '</footer>' : '') +
     '</section></div>';

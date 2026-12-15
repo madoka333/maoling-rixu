@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">猫鈴日序</string>
+    <string name="widget_cycle_content">次の項目へ</string>
+    <string name="widget_cycle_wish">次の願いに切り替え</string>
+    <string name="widget_flip_details">進捗をタップして詳細を表示</string>
+    <string name="widget_widget_settings">ウィジェットの外観と表示設定</string>
+    <string name="widget_no_content">—</string>
+    <string name="widget_wish_start">願いに近づこう</string>
+    <string name="widget_wish_header">猫鈴日序 · 願い</string>
+    <string name="widget_flip_progress">進捗をタップして裏面へ</string>
+    <string name="widget_add_wish">願いを追加  +</string>
+    <string name="widget_name">猫鈴日序 · 願いの進捗</string>
+</resources>

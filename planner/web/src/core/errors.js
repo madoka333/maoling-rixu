@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 export class AppError extends Error {
   constructor(code, message, details) {
     super(message);
@@ -10,9 +11,9 @@ export function assert(condition, message, code = 'VALIDATION') {
   if (!condition) throw new AppError(code, message);
 }
 export function text(value, max, label, allowEmpty = false) {
-  assert(typeof value === 'string', `${label}必须是文字`);
+  assert(typeof value === 'string', tr('{0}必须是文字', label));
   const result = value.trim();
   assert((allowEmpty || result.length > 0) && [...result].length <= max,
-    `${label}需${allowEmpty ? '不超过' : '为 1–'}${max}字`);
+    tr(allowEmpty ? '{0}需不超过{1}字' : '{0}需为 1–{1}字', label, max));
   return result;
 }

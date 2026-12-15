@@ -63,6 +63,19 @@ public final class WidgetContentTest {
     eq(c.value, "24%");
     eq(c.detail, "240 / 1000 分");
     eq(c.backValue, "还差 760 分");
+    JSONObject localized = wish("心愿已实现", 24000, 100000);
+    WidgetContent english = new WidgetContent(
+        new JSONObject().put("enabled", true).put("wishes", new JSONArray().put(localized)),
+        "wish", "", "2026-11-06", 100,
+        key -> {
+          if (key.equals("心愿已实现")) return "Fulfilled";
+          if (key.equals("还差 %1$s 分")) return "%1$s pts left";
+          if (key.equals("%1$s / %2$s 分")) return "%1$s / %2$s pts";
+          return key;
+        });
+    eq(english.title, "心愿已实现");
+    eq(english.detail, "240 / 1000 pts");
+    eq(english.backValue, "760 pts left");
     eq(c.nextId(), "b");
     c = model(data, "wish", "deleted", 100);
     eq(c.selectedId, "");

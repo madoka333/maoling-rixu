@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from '../core/errors.js';
 import { id } from '../core/id.js';
 import { validDate, localDate, addDays } from '../core/date.js';
@@ -37,19 +38,19 @@ export function routineToday(life, now = new Date()) {
 }
 // Share the exact saved occurrence/receipt decision between rendering and completion.
 export function routineCompletionIssue(life, item, date) {
-  if (!life.enabled) return '请先开启心愿与日常';
+  if (!life.enabled) return tr('请先开启心愿与日常');
   const completion = life.completions.find(c => c.id === completionKey('routine', item.id, date));
   if (completion) {
     // Restoring a recorded fact keeps its original value and wish, including history.
-    if (!completion.active && completion.units && life.rewards.find(r => r.id === resolveRewardId(life, completion.rule?.rewardId))?.status === 'paused') return '这次奖励所属心愿已暂停，请先恢复心愿';
+    if (!completion.active && completion.units && life.rewards.find(r => r.id === resolveRewardId(life, completion.rule?.rewardId))?.status === 'paused') return tr('这次奖励所属心愿已暂停，请先恢复心愿');
     return null;
   }
   const rewarded = item.rule ? item.rule.baseUnits > 0 : (item.pointsUnits ?? 0) > 0;
   if (!rewarded || currentReward(life)?.status === 'active') return null;
   const status = currentReward(life)?.status;
-  if (!status) return '这项日常有奖励积分，请先设置当前心愿';
-  if (status === 'paused') return '当前心愿已暂停，请先恢复心愿再完成这项日常';
-  return '当前心愿已达成或实现，请先修改心愿或开启下一个心愿';
+  if (!status) return tr('这项日常有奖励积分，请先设置当前心愿');
+  if (status === 'paused') return tr('当前心愿已暂停，请先恢复心愿再完成这项日常');
+  return tr('当前心愿已达成或实现，请先修改心愿或开启下一个心愿');
 }
 export function createRoutines(store, clock = Date.now) {
   const update = fn => store.update(s => fn(s.life), { requirePersist: true });
@@ -78,26 +79,26 @@ export function createRoutines(store, clock = Date.now) {
         } else l.routines.push({ id: rid, ...fields }); });
       return rid;
     },
-    active(routineId, active) { update(l => { freezeToday(l); const r = l.routines.find(r => r.id === routineId); assert(r, '日常清单不存在'); r.active = Boolean(active); }); },
-    move(routineId, itemId, direction) { update(l => { freezeToday(l); const r = l.routines.find(r => r.id === routineId); assert(r, '日常清单不存在');
-      const i = r.items.findIndex(i => i.id === itemId), j = i + direction; assert(i >= 0 && j >= 0 && j < r.items.length, '不能继续移动'); [r.items[i], r.items[j]] = [r.items[j], r.items[i]]; }); },
+    active(routineId, active) { update(l => { freezeToday(l); const r = l.routines.find(r => r.id === routineId); assert(r, tr('日常清单不存在')); r.active = Boolean(active); }); },
+    move(routineId, itemId, direction) { update(l => { freezeToday(l); const r = l.routines.find(r => r.id === routineId); assert(r, tr('日常清单不存在'));
+      const i = r.items.findIndex(i => i.id === itemId), j = i + direction; assert(i >= 0 && j >= 0 && j < r.items.length, tr('不能继续移动')); [r.items[i], r.items[j]] = [r.items[j], r.items[i]]; }); },
     moveTable(routineId, direction) { update(l => { const i = l.routines.findIndex(r => r.id === routineId), j = i + direction;
-      assert(i >= 0 && j >= 0 && j < l.routines.length, '不能继续移动'); [l.routines[i], l.routines[j]] = [l.routines[j], l.routines[i]]; }); },
+      assert(i >= 0 && j >= 0 && j < l.routines.length, tr('不能继续移动')); [l.routines[i], l.routines[j]] = [l.routines[j], l.routines[i]]; }); },
     remove(routineId) { update(l => { freezeToday(l); l.routines = l.routines.filter(r => r.id !== routineId); }); },
     complete(routineId, date, itemId, status = 'done') {
-      assert(validDate(date) && date <= localDate(new Date(clock())), '不能完成未来日常');
-      assert(['todo', 'done', 'skipped'].includes(status), '完成状态无效');
+      assert(validDate(date) && date <= localDate(new Date(clock())), tr('不能完成未来日常'));
+      assert(['todo', 'done', 'skipped'].includes(status), tr('完成状态无效'));
       update(l => {
-        assert(l.enabled, '请先开启心愿与日常');
+        assert(l.enabled, tr('请先开启心愿与日常'));
         let o = l.occurrences.find(o => o.id === `${routineId}:${date}`);
-        if (!o) { const r = l.routines.find(r => r.id === routineId); assert(r?.active, '日常清单已暂停或删除'); o = buildOccurrence(l, r, date); assert(o, '这一天没有日常项目'); l.occurrences.push(o); }
-        const i = o.items.findIndex(i => i.id === itemId); assert(i >= 0, '日常项目不存在');
-        if (status !== 'todo' && o.strict) assert(o.items.slice(0, i).every(i => i.status !== 'todo'), '请先完成或跳过前面的项目');
-        if (status === 'todo' && o.strict) assert(o.items.slice(i + 1).every(i => i.status === 'todo'), '请先撤销后面的步骤');
+        if (!o) { const r = l.routines.find(r => r.id === routineId); assert(r?.active, tr('日常清单已暂停或删除')); o = buildOccurrence(l, r, date); assert(o, tr('这一天没有日常项目')); l.occurrences.push(o); }
+        const i = o.items.findIndex(i => i.id === itemId); assert(i >= 0, tr('日常项目不存在'));
+        if (status !== 'todo' && o.strict) assert(o.items.slice(0, i).every(i => i.status !== 'todo'), tr('请先完成或跳过前面的项目'));
+        if (status === 'todo' && o.strict) assert(o.items.slice(i + 1).every(i => i.status === 'todo'), tr('请先撤销后面的步骤'));
         const item = o.items[i];
         if (status === 'done') { const issue = routineCompletionIssue(l, item, date); assert(!issue, issue); }
         if (status === 'done' && item.pointsUnits > 0 && !item.rule) {
-          const reward = currentReward(l); assert(reward?.status === 'active', '请先设置可积累积分的当前心愿');
+          const reward = currentReward(l); assert(reward?.status === 'active', tr('请先设置可积累积分的当前心愿'));
           item.rule = { rewardId: reward.id, baseUnits: item.pointsUnits, mode: 'none', start: null, end: null, early: null, anchorDate: null };
         }
         settle(l, { kind: 'routine', sourceId: item.id, date, title: item.title, done: status === 'done', now: clock(), rule: item.rule });

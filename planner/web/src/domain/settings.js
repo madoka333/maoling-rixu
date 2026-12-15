@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { protectSettings } from '../core/credentials.js';
 import { assert } from '../core/errors.js';
 import { settingsFields } from './validation.js';
@@ -8,7 +9,7 @@ export function createSettings(store, host = globalThis) {
     store.update(s => Object.assign(s, next), { requirePersist: true });
     const revision = store.getStatus().revision;
     return () => {
-      assert(store.getStatus().revision === revision, '数据已变化，无法覆盖式撤回', 'UNDO_CONFLICT');
+      assert(store.getStatus().revision === revision, tr('数据已变化，无法覆盖式撤回'), 'UNDO_CONFLICT');
       store.update(s => Object.assign(s, before), { requirePersist: true });
     };
   }
@@ -21,15 +22,15 @@ export function createSettings(store, host = globalThis) {
       }, { requirePersist: true });
     },
     setTimetableEnabled(enabled) {
-      assert(typeof enabled === 'boolean', '课表开关无效');
+      assert(typeof enabled === 'boolean', tr('课表开关无效'));
       store.update(s => { s.settings = settingsFields({ ...s.settings, timetableEnabled: enabled }); },
         { requirePersist: true });
     },
     export: () => exportBackup(store.getState()),
     exportBeforeUpgrade() {
       const raw = globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v6') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v5') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v4') ?? globalThis.localStorage?.getItem(STORAGE_KEY + '.before-v3');
-      assert(raw, '没有保存的升级前数据；新安装不会生成旧版备份');
-      const old = JSON.parse(raw); assert([1, 2, 3, 4, 5].includes(old.schemaVersion), '升级前备份版本无效');
+      assert(raw, tr('没有保存的升级前数据；新安装不会生成旧版备份'));
+      const old = JSON.parse(raw); assert([1, 2, 3, 4, 5].includes(old.schemaVersion), tr('升级前备份版本无效'));
       return encodeBackup(backupContents(old));
     },
     validateImport: parseBackup,
@@ -44,6 +45,7 @@ export function createSettings(store, host = globalThis) {
       next.settings.model = current.model;
       next.settings.theme = current.theme;
       next.settings.palette = current.palette;
+      next.settings.language = current.language;
       // The timetable switch is a local preference like the theme/endpoint.
       // Imported course data is restored but stays dormant when this device is off.
       next.settings.timetableEnabled = current.timetableEnabled;

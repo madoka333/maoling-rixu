@@ -5,6 +5,9 @@
     var raw = localStorage.getItem('maolingrixu.state.v1');
     if (raw) {
       var parsed = JSON.parse(raw);
+      if (parsed && parsed.settings && ['zh-CN', 'en', 'ja', 'de', 'fr'].indexOf(parsed.settings.language) >= 0) {
+        document.documentElement.lang = parsed.settings.language;
+      }
       if (parsed && parsed.settings && ['system', 'light', 'dark'].indexOf(parsed.settings.theme) >= 0) {
         mode = parsed.settings.theme;
         if (typeof parsed.settings.palette === 'string' && /^[a-z]{1,12}$/.test(parsed.settings.palette)) {

@@ -16,13 +16,15 @@ final class LifeOverlay {
         try {
             WindowManager wm = c.getSystemService(WindowManager.class);
             LinearLayout box = new LinearLayout(c); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(32, 28, 32, 28); box.setBackgroundColor(Color.rgb(247, 244, 238));
-            TextView heading = new TextView(c); heading.setText(c.getString(R.string.overlay_title, title)); heading.setTextSize(19); heading.setTextColor(Color.rgb(35, 35, 35)); box.addView(heading);
+            TextView heading = new TextView(c); heading.setText(String.format(java.util.Locale.ROOT, NativeText.get(c, "猫铃日序 · %1$s"), title)); heading.setTextSize(19); heading.setTextColor(Color.rgb(35, 35, 35)); box.addView(heading);
             Runnable close = () -> { if (visible.get() == box) { try { wm.removeView(box); } catch (Exception ignored) { } visible.clear(); } };
-            for (String label : new String[]{"开始日常", "稍后10分钟", "今天略过提醒", "关闭"}) {
-                Button button = new Button(c); button.setText(label); box.addView(button);
+            String[] labels = {"开始日常", "稍后10分钟", "今天略过提醒", "关闭"};
+            for (int i = 0; i < labels.length; i++) {
+                final int action = i;
+                Button button = new Button(c); button.setText(NativeText.get(c, labels[i])); box.addView(button);
                 button.setOnClickListener(v -> { try {
-                    if (label.equals("开始日常")) LifeSurfaces.open(c, "routines", "").send();
-                    if (label.equals("稍后10分钟")) LifeSurfaces.snooze(c, key); else LifeSurfaces.ack(c, key);
+                    if (action == 0) LifeSurfaces.open(c, "routines", "").send();
+                    if (action == 1) LifeSurfaces.snooze(c, key); else LifeSurfaces.ack(c, key);
                 } catch (Exception ignored) { } close.run(); });
             }
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(Math.min(c.getResources().getDisplayMetrics().widthPixels - 48, 960), WindowManager.LayoutParams.WRAP_CONTENT,

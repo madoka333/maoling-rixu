@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from '../core/errors.js';
 import { id } from '../core/id.js';
 import { conflictPairs, addDays } from '../core/date.js';
@@ -11,9 +12,9 @@ export function createDecisions(store, clock = Date.now) {
   const hash = s => contextHash(s, new Date(clock()));
   function preview(decisionId, state = store.getState()) {
     const d = state.decisions.find(d => d.id === decisionId);
-    assert(d, '建议已不存在', 'NOT_FOUND');
-    assert(d.appliedAt == null, '该建议已应用，请重新生成建议', 'ALREADY_APPLIED');
-    assert(d.contextHash === hash(state), '计划或备忘已变化，请重新生成建议', 'STALE');
+    assert(d, tr('建议已不存在'), 'NOT_FOUND');
+    assert(d.appliedAt == null, tr('该建议已应用，请重新生成建议'), 'ALREADY_APPLIED');
+    assert(d.contextHash === hash(state), tr('计划或备忘已变化，请重新生成建议'), 'STALE');
     const { result, rejected } = normalizeResult(d.result, state.plans, clock());
     const changes = result.order.flatMap(item => {
       const p = state.plans.find(p => p.id === item.plan_id);
@@ -35,7 +36,7 @@ export function createDecisions(store, clock = Date.now) {
     isStale: d => d.contextHash !== hash(store.getState()),
     save({ result, contextHash: inputHash, model }) {
       const state = store.getState();
-      assert(inputHash === hash(state), '请求期间计划或备忘发生变化，请重新生成建议', 'STALE');
+      assert(inputHash === hash(state), tr('请求期间计划或备忘发生变化，请重新生成建议'), 'STALE');
       const parsed = normalizeResult(result, state.plans, clock());
       const decisionId = id('de');
       store.update(s => {
@@ -50,14 +51,14 @@ export function createDecisions(store, clock = Date.now) {
       let undo;
       store.update(s => {
         const proposed = preview(decisionId, s);
-        assert(proposed.changes.length > 0, '没有可应用的时间改动', 'NO_CHANGES');
-        assert(allowConflicts || proposed.conflicts.length === 0, '建议存在时间冲突，请核对后确认', 'CONFLICT');
+        assert(proposed.changes.length > 0, tr('没有可应用的时间改动'), 'NO_CHANGES');
+        assert(allowConflicts || proposed.conflicts.length === 0, tr('建议存在时间冲突，请核对后确认'), 'CONFLICT');
         const before = [], after = [], now = clock();
         for (const change of proposed.changes) {
           const p = s.plans.find(p => p.id === change.id);
           before.push(structuredClone(p));
           if (p.dailyMin != null) {
-            assert(!s.plans.some(row => row.sourceGoalId === p.id && row.date === change.after.date), '今天已有该目标的执行项，请编辑执行项');
+            assert(!s.plans.some(row => row.sourceGoalId === p.id && row.date === change.after.date), tr('今天已有该目标的执行项，请编辑执行项'));
             const child = { ...structuredClone(p), ...change.after, id: id('pl'), sourceGoalId: p.id,
               goalDurationMin: p.dailyMin,
               status: 'todo', lastDoneDate: null, aiPlanningDate: null, createdAt: now, updatedAt: now, completedAt: null };
@@ -84,13 +85,13 @@ export function createDecisions(store, clock = Date.now) {
     },
     undo(token) {
       const u = undoTokens.get(token);
-      assert(u, '撤回记录已失效（重启后不可用）', 'UNDO_EXPIRED');
+      assert(u, tr('撤回记录已失效（重启后不可用）'), 'UNDO_EXPIRED');
       store.update(s => {
         const decision = s.decisions.find(d => d.id === u.decisionId);
-        assert(decision?.appliedAt === u.appliedAt, '建议记录已变化，不能撤回', 'UNDO_CONFLICT');
+        assert(decision?.appliedAt === u.appliedAt, tr('建议记录已变化，不能撤回'), 'UNDO_CONFLICT');
         for (const p of u.after)
           assert(JSON.stringify(s.plans.find(row => row.id === p.id)) === JSON.stringify(p),
-            '相关计划已被编辑，撤回会覆盖新修改', 'UNDO_CONFLICT');
+            tr('相关计划已被编辑，撤回会覆盖新修改'), 'UNDO_CONFLICT');
         const originals = new Set(u.before.map(p => p.id));
         const added = new Set(u.after.filter(p => !originals.has(p.id)).map(p => p.id));
         s.plans = s.plans.filter(p => !added.has(p.id));

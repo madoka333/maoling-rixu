@@ -42,7 +42,7 @@ public class LifeWidget extends AppWidgetProvider {
     String kind = kind(c, id);
     JSONObject data = LifeSurfaces.data(c);
     WidgetContent content =
-        new WidgetContent(data, kind, selection, LifeSurfaces.day(), System.currentTimeMillis());
+        new WidgetContent(data, kind, selection, LifeSurfaces.day(), System.currentTimeMillis(), NativeText.labels(c));
     boolean dark = dark(c, theme);
     RemoteViews views =
         layout(
@@ -55,7 +55,7 @@ public class LifeWidget extends AppWidgetProvider {
             false,
             0,
             orb(content.fraction, "wish".equals(kind), dark));
-    views.setTextViewText(R.id.life_updated, "桌面预览 · 轻点进度可翻面");
+    views.setTextViewText(R.id.life_updated, NativeText.get(c, "桌面预览 · 轻点进度可翻面"));
     return views;
   }
 
@@ -70,7 +70,7 @@ public class LifeWidget extends AppWidgetProvider {
             kind,
             prefs.getString("widget-item:" + id, ""),
             LifeSurfaces.day(),
-            System.currentTimeMillis());
+            System.currentTimeMillis(), NativeText.labels(c));
     String theme = prefs.getString("widget-theme:" + id, "auto");
     boolean dark = dark(c, theme);
     boolean motion =
@@ -145,16 +145,16 @@ public class LifeWidget extends AppWidgetProvider {
         wish
             ? (dark ? R.drawable.widget_wish_dark : R.drawable.widget_wish_light)
             : (dark ? R.drawable.widget_routine_dark : R.drawable.widget_routine_light));
-    v.setTextViewText(R.id.life_label, wish ? "猫铃日序 · 心愿" : "猫铃日序 · 日常");
+    v.setTextViewText(R.id.life_label, wish ? NativeText.get(c, "猫铃日序 · 心愿") : NativeText.get(c, "猫铃日序 · 日常"));
     v.setTextColor(R.id.life_label, muted);
     v.setTextViewText(R.id.life_title, content.title);
     v.setTextColor(R.id.life_title, ink);
     String stamp =
         data.optLong("generatedAt") > 0
-            ? new java.text.SimpleDateFormat("MM/dd HH:mm", Locale.CHINA)
+            ? new java.text.SimpleDateFormat("MM/dd HH:mm", NativeText.locale(c))
                 .format(new Date(data.optLong("generatedAt")))
-            : "打开更新";
-    v.setTextViewText(R.id.life_updated, "轻点进度翻面 · " + stamp);
+            : NativeText.get(c, "打开更新");
+    v.setTextViewText(R.id.life_updated, NativeText.get(c, "轻点进度翻面 ·") + " " + stamp);
     v.setTextColor(R.id.life_updated, muted);
     v.setTextViewText(R.id.life_open, content.cta);
     v.setTextColor(R.id.life_open, dark ? Color.parseColor("#202A40") : Color.WHITE);
@@ -187,12 +187,13 @@ public class LifeWidget extends AppWidgetProvider {
         (face == 0
                 ? content.value + "，" + content.detail
                 : content.backValue + "，" + content.backDetail)
-            + "。轻点翻面查看");
+            + NativeText.get(c, "。轻点翻面查看"));
     String route = wish ? "rewards" : "routines";
     v.setOnClickPendingIntent(R.id.life_root, LifeSurfaces.open(c, route, content.selectedId));
     v.setOnClickPendingIntent(R.id.life_open, LifeSurfaces.open(c, route, content.selectedId));
     v.setOnClickPendingIntent(R.id.life_cycle, action(c, id, CYCLE));
-    v.setContentDescription(R.id.life_cycle, wish ? "切换到下一个心愿" : "切换到下一张日常清单");
+    v.setContentDescription(R.id.life_config, NativeText.get(c, "组件外观与显示设置"));
+    v.setContentDescription(R.id.life_cycle, wish ? NativeText.get(c, "切换到下一个心愿") : NativeText.get(c, "切换到下一张日常清单"));
     Intent configure =
         new Intent(c, LifeWidgetConfig.class)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -254,7 +255,7 @@ public class LifeWidget extends AppWidgetProvider {
               kind,
               p.getString("widget-item:" + id, ""),
               LifeSurfaces.day(),
-              System.currentTimeMillis());
+              System.currentTimeMillis(), NativeText.labels(c));
       if (content.choices.size() < 2) return;
       e.putString("widget-item:" + id, content.nextId());
     }

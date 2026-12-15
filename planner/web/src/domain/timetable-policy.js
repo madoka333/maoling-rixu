@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from '../core/errors.js';
 
 export function isTimetableEnabled(state) {
@@ -11,5 +12,5 @@ export function getActiveTimetable(state) {
 }
 
 export function requireTimetable(state) {
-  assert(isTimetableEnabled(state), '课表功能未开启，请先在设置中启用', 'TIMETABLE_DISABLED');
+  assert(isTimetableEnabled(state), tr('课表功能未开启，请先在设置中启用'), 'TIMETABLE_DISABLED');
 }

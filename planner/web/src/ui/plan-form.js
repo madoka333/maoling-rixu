@@ -1,3 +1,4 @@
+import { language, tr } from '../i18n/index.js';
 import { addDays, localDate, nextSlot } from '../core/date.js';
 import { humanDuration, monthDay } from './format.js';
 
@@ -106,17 +107,17 @@ export function syncPlanForm(form, { fillMissing = false, now = new Date() } = {
   }
   read('[data-repeat-panel]').hidden = !longTerm;
   read('[data-repeat-days]').hidden = !longTerm || mode !== 'weekly';
-  read('[data-repeat-date-label]').textContent = longTerm ? '开始日期' : '日期';
+  read('[data-repeat-date-label]').textContent = longTerm ? tr('开始日期') : tr('日期');
   const end = read('[name="repeatEndDate"]'); end.disabled = !longTerm; end.min = date.value;
-  const labels = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 0: '日' };
+  const labels = { 1: tr('一'), 2: tr('二'), 3: tr('三'), 4: tr('四'), 5: tr('五'), 6: tr('六'), 0: tr('日') };
   const days = [1, 2, 3, 4, 5, 6, 0].filter(day => read('[data-repeat-day="' + day + '"].selected'));
-  const rule = mode === 'daily' || days.length === 7 ? '每天' : '每周' + days.map(day => labels[day]).join('、');
-  const range = date.value ? end.value ? monthDay(date.value) + '—' + monthDay(end.value) : '从 ' + monthDay(date.value) + ' 开始' : '';
+  const rule = mode === 'daily' || days.length === 7 ? tr('每天') : tr('每周{0}', days.map(day => labels[day]).join(['zh-CN', 'ja'].includes(language()) ? '、' : ', '));
+  const range = date.value ? end.value ? monthDay(date.value) + '—' + monthDay(end.value) : tr('从 {0} 开始', monthDay(date.value)) : '';
   read('[data-repeat-summary]').textContent = longTerm ? rule + (range ? ' · ' + range : '') : '';
   const values = readPlanValues(form, now);
-  const summary = type === 'backlog' ? '先保存在待办池，暂不参与 AI 规划。'
-    : type === 'ai' ? daily ? '每天投入 ' + humanDuration(values.dailyMin) + '，由 AI 安排当天钟点。' : values.aiPlanningDate ? (values.aiPlanningDate === localDate(now) ? '今天' : monthDay(values.aiPlanningDate)) + '完成一次，由 AI 建议时间。' : '尚未选择今天完成，暂不参与 AI 规划。'
-      : child ? '当天执行项：保留原日期和目标时长，可调整开始钟点。' : [longTerm ? rule : date.value, start.value, duration.value ? humanDuration(Number(duration.value)) : '时长待填写'].filter(Boolean).join(' · ');
+  const summary = type === 'backlog' ? tr('先保存在待办池，暂不参与 AI 规划。')
+    : type === 'ai' ? daily ? tr('每天投入') + ' ' + humanDuration(values.dailyMin) + tr('，由 AI 安排当天钟点。') : values.aiPlanningDate ? (values.aiPlanningDate === localDate(now) ? tr('今天') : monthDay(values.aiPlanningDate)) + tr('完成一次，由 AI 建议时间。') : tr('尚未选择今天完成，暂不参与 AI 规划。')
+      : child ? tr('当天执行项：保留原日期和目标时长，可调整开始钟点。') : [longTerm ? rule : date.value, start.value, duration.value ? humanDuration(Number(duration.value)) : tr('时长待填写')].filter(Boolean).join(' · ');
   read('[data-plan-summary]').textContent = summary;
   form.querySelectorAll('[data-duration]').forEach(button => button.classList.toggle('selected', Number(button.dataset.duration) === Number(duration.value)));
   form.querySelectorAll('[data-daily-duration]').forEach(button => button.classList.toggle('selected', Number(button.dataset.dailyDuration) === values.dailyMin));

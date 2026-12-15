@@ -37,7 +37,7 @@
             </intent-filter>
         </receiver>
         <activity android:name=".LifeWidgetConfig" android:exported="true" android:theme="@style/AppTheme" />
-        <receiver android:name=".WishWidget" android:exported="true" android:label="猫铃日序 · 心愿进度">
+        <receiver android:name=".WishWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/life_widget_info" />
         </receiver>

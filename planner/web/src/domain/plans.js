@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from '../core/errors.js';
 import { localDate, occursOn } from '../core/date.js';
 import { id } from '../core/id.js';
@@ -31,14 +32,14 @@ export function createPlans(store, clock = Date.now) {
   function prepareExecution(plans, plan, previous = null) {
     if (!plan.sourceGoalId) return;
     const goal = plans.find(p => p.id === plan.sourceGoalId && p.dailyMin != null);
-    assert(goal, '每日定量任务来源已不存在');
+    assert(goal, tr('每日定量任务来源已不存在'));
     if (goal.objectiveRef) plan.objectiveRef = { ...goal.objectiveRef };
-    else assert(!plan.objectiveRef, '请从每日定量任务设置目标归属');
+    else assert(!plan.objectiveRef, tr('请从每日定量任务设置目标归属'));
     plan.goalDurationMin ??= previous?.sourceGoalId ? (previous.goalDurationMin ?? previous.durationMin) : goal.dailyMin;
-    if (!previous?.sourceGoalId) assert(plan.goalDurationMin === goal.dailyMin, '新执行项必须使用当前目标时长快照');
+    if (!previous?.sourceGoalId) assert(plan.goalDurationMin === goal.dailyMin, tr('新执行项必须使用当前目标时长快照'));
     assertGoalExecution(plan, previous);
     assert(!plans.some(p => p.id !== plan.id && p.sourceGoalId === plan.sourceGoalId && p.date === plan.date),
-      '该目标当天已有执行项，不能重复创建或恢复');
+      tr('该目标当天已有执行项，不能重复创建或恢复'));
   }
   function syncDone(plans, plan, done, date, now) {
     const goal = plan.dailyMin != null ? plan : plans.find(p => p.id === plan.sourceGoalId && p.dailyMin != null);
@@ -70,11 +71,11 @@ export function createPlans(store, clock = Date.now) {
     update(planId, patch, options) {
       store.update(s => {
         const p = s.plans.find(p => p.id === planId);
-        assert(p, '计划已不存在', 'NOT_FOUND');
+        assert(p, tr('计划已不存在'), 'NOT_FOUND');
         const fields = planFields({ ...p, ...patch }), now = clock();
         if (JSON.stringify(p.objectiveRef ?? null) !== JSON.stringify(fields.objectiveRef ?? null)) {
-          assert(!s.objectives.efforts.some(e => e.sourceId === (p.rewardSourceId ?? p.sourceGoalId ?? p.id)), '已有投入记录，不能更换目标归属');
-          if (p.sourceGoalId) assert(JSON.stringify(fields.objectiveRef ?? null) === JSON.stringify(s.plans.find(g => g.id === p.sourceGoalId)?.objectiveRef ?? null), '请从每日定量任务修改目标归属');
+          assert(!s.objectives.efforts.some(e => e.sourceId === (p.rewardSourceId ?? p.sourceGoalId ?? p.id)), tr('已有投入记录，不能更换目标归属'));
+          if (p.sourceGoalId) assert(JSON.stringify(fields.objectiveRef ?? null) === JSON.stringify(s.plans.find(g => g.id === p.sourceGoalId)?.objectiveRef ?? null), tr('请从每日定量任务修改目标归属'));
         }
         // Even an explicit detach cannot smuggle in an invalid execution conversion.
         if (p.sourceGoalId && !fields.sourceGoalId) assertGoalExecution({ ...fields,
@@ -82,7 +83,7 @@ export function createPlans(store, clock = Date.now) {
         const execution = { ...fields, id: p.id };
         prepareExecution(s.plans, execution, p);
         const source = row => row.rewardSourceId ?? row.sourceGoalId ?? row.id;
-        if (source(p) !== source(execution)) assert(!s.objectives.efforts.some(e => e.sourceId === source(p)), '已有投入记录，不能更换执行来源');
+        if (source(p) !== source(execution)) assert(!s.objectives.efforts.some(e => e.sourceId === source(p)), tr('已有投入记录，不能更换执行来源'));
         if (execution.sourceGoalId) fields.goalDurationMin = execution.goalDurationMin;
         if ((fields.repeat ?? 'none') !== 'none' && fields.lastDoneDate && fields.lastDoneDate < fields.date) fields.lastDoneDate = null;
         const wasGoal = p.dailyMin != null, previousSource = p.sourceGoalId;
@@ -97,7 +98,7 @@ export function createPlans(store, clock = Date.now) {
         }
         if ((patch.status !== undefined || !previousSource && p.sourceGoalId) && (p.sourceGoalId || wasGoal && p.dailyMin != null)) {
           const status = patch.status ?? p.status;
-          assert(['todo', 'done'].includes(status), '计划状态无效');
+          assert(['todo', 'done'].includes(status), tr('计划状态无效'));
           syncDone(s.plans, p, status === 'done', p.sourceGoalId ? p.date : today(), now);
         }
         if (patch.status !== undefined) settlePlan(s, p, patch.status === 'done', p.sourceGoalId ? p.date : today(), now, options?.completionAward);
@@ -105,7 +106,7 @@ export function createPlans(store, clock = Date.now) {
     },
     setDone(planId, done = true, date = today(), award = null) {
       const plan = store.getState().plans.find(p => p.id === planId);
-      assert(plan, '计划已不存在', 'NOT_FOUND');
+      assert(plan, tr('计划已不存在'), 'NOT_FOUND');
       if (plan.dailyMin != null || plan.sourceGoalId) {
         store.update(s => {
           const p = s.plans.find(p => p.id === planId), now = clock();
@@ -116,7 +117,7 @@ export function createPlans(store, clock = Date.now) {
         return;
       }
       if ((plan.repeat ?? 'none') !== 'none') {
-        assert(occursOn(plan, date), '这一天没有这项长期计划或已经结束', 'NOT_OCCURRENCE');
+        assert(occursOn(plan, date), tr('这一天没有这项长期计划或已经结束'), 'NOT_OCCURRENCE');
         store.update(s => {
           const p = s.plans.find(p => p.id === planId);
           const dates = new Set(p.occurrenceDoneDates ?? (p.lastDoneDate ? [p.lastDoneDate] : []));
@@ -134,7 +135,7 @@ export function createPlans(store, clock = Date.now) {
       let removed;
       store.update(s => {
         const index = s.plans.findIndex(p => p.id === planId);
-        assert(index >= 0, '计划已不存在', 'NOT_FOUND');
+        assert(index >= 0, tr('计划已不存在'), 'NOT_FOUND');
         [removed] = s.plans.splice(index, 1);
         const now = clock();
         if (removed.dailyMin != null) detachChildren(s.plans, planId, now);
@@ -144,7 +145,7 @@ export function createPlans(store, clock = Date.now) {
     },
     restore(plan) {
       store.update(s => {
-        assert(!s.plans.some(p => p.id === plan.id), '计划已经存在');
+        assert(!s.plans.some(p => p.id === plan.id), tr('计划已经存在'));
         const fields = planFields(plan), now = clock();
         const restored = { ...structuredClone(plan), ...fields };
         for (const key of ['dailyMin', 'dailyPlannedDate', 'dailyDoneDates', 'sourceGoalId', 'goalDurationMin']) {

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from './errors.js';
 import { createStorage, validateState } from './storage.js';
 function deepFreeze(value) {
@@ -23,18 +24,18 @@ export function createStore(storage = createStorage()) {
     getStatus: () => ({ error, persistenceBlocked: blocked, revision }),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     update(mutator, { requirePersist = false, replaceUnreadable = false } = {}) {
-      assert(replaceUnreadable !== true || requirePersist, '恢复不可读数据必须先保存到本机', 'RECOVERY_REQUIRED');
+      assert(replaceUnreadable !== true || requirePersist, tr('恢复不可读数据必须先保存到本机'), 'RECOVERY_REQUIRED');
       const draft = structuredClone(state);
       const result = mutator(draft);
-      assert(!result || typeof result.then !== 'function', 'store.update 必须同步执行');
+      assert(!result || typeof result.then !== 'function', tr('store.update 必须同步执行'));
       const next = validateState(draft);
       if (requirePersist) {
-        assert(!blocked || replaceUnreadable === true, error || '本地存储当前不可写，未保存修改', 'PERSIST_FAILED');
+        assert(!blocked || replaceUnreadable === true, error || tr('本地存储当前不可写，未保存修改'), 'PERSIST_FAILED');
         let saveError = null;
         try { saveError = storage.save(next); }
-        catch (e) { saveError = (e && e.message) || '无法保存到本机'; }
+        catch (e) { saveError = (e && e.message) || tr('无法保存到本机'); }
         if (saveError) {
-          error = '无法保存到本机，本次修改未生效；请检查存储空间或权限后重试';
+          error = tr('无法保存到本机，本次修改未生效；请检查存储空间或权限后重试');
           assert(false, error, 'PERSIST_FAILED');
         }
         state = deepFreeze(next);
@@ -52,7 +53,7 @@ export function createStore(storage = createStorage()) {
     },
     // Explicit UI recovery confirmation is required before replacing corrupt/unreadable storage.
     retrySave({ replaceUnreadable = false } = {}) {
-      assert(!blocked || replaceUnreadable, '请先确认覆盖不可读取的本地数据', 'RECOVERY_REQUIRED');
+      assert(!blocked || replaceUnreadable, tr('请先确认覆盖不可读取的本地数据'), 'RECOVERY_REQUIRED');
       error = storage.save(state);
       if (!error) blocked = false;
       emit();

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from '../core/errors.js';
 import { id } from '../core/id.js';
 import { memoFields } from './validation.js';
@@ -21,7 +22,7 @@ export function createMemos(store, clock = Date.now) {
     update(memoId, patch) {
       store.update(s => {
         const m = s.memos.find(m => m.id === memoId);
-        assert(m, '备忘已不存在', 'NOT_FOUND');
+        assert(m, tr('备忘已不存在'), 'NOT_FOUND');
         Object.assign(m, memoFields({ ...m, ...patch }), { updatedAt: clock() });
       });
     },
@@ -29,14 +30,14 @@ export function createMemos(store, clock = Date.now) {
       let removed;
       store.update(s => {
         const index = s.memos.findIndex(m => m.id === memoId);
-        assert(index >= 0, '备忘已不存在', 'NOT_FOUND');
+        assert(index >= 0, tr('备忘已不存在'), 'NOT_FOUND');
         [removed] = s.memos.splice(index, 1);
       });
       return removed;
     },
     restore(memo) {
       store.update(s => {
-        assert(!s.memos.some(m => m.id === memo.id), '备忘已经存在');
+        assert(!s.memos.some(m => m.id === memo.id), tr('备忘已经存在'));
         s.memos.push(memo);
       });
     }
