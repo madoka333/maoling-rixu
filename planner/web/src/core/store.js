@@ -1,6 +1,6 @@
 import { tr } from '../i18n/index.js';
 import { assert } from './errors.js';
-import { createStorage, validateState } from './storage.js';
+import { createStorage, validateMemos, validateState } from './storage.js';
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value);
@@ -19,6 +19,21 @@ export function createStore(storage = createStorage()) {
       try { listener(state, status); } catch { /* observers cannot break commits */ }
     }
   };
+  function persist(next, replaceUnreadable = false) {
+    assert(!blocked || replaceUnreadable === true, error || tr('本地存储当前不可写，未保存修改'), 'PERSIST_FAILED');
+    let saveError = null;
+    try { saveError = storage.save(next); }
+    catch (e) { saveError = (e && e.message) || tr('无法保存到本机'); }
+    if (saveError) {
+      error = tr('无法保存到本机，本次修改未生效；请检查存储空间或权限后重试');
+      assert(false, error, 'PERSIST_FAILED');
+    }
+    state = deepFreeze(next);
+    blocked = false;
+    revision++;
+    error = null;
+    emit();
+  }
   const api = {
     getState: () => state,
     getStatus: () => ({ error, persistenceBlocked: blocked, revision }),
@@ -30,25 +45,23 @@ export function createStore(storage = createStorage()) {
       assert(!result || typeof result.then !== 'function', tr('store.update 必须同步执行'));
       const next = validateState(draft);
       if (requirePersist) {
-        assert(!blocked || replaceUnreadable === true, error || tr('本地存储当前不可写，未保存修改'), 'PERSIST_FAILED');
-        let saveError = null;
-        try { saveError = storage.save(next); }
-        catch (e) { saveError = (e && e.message) || tr('无法保存到本机'); }
-        if (saveError) {
-          error = tr('无法保存到本机，本次修改未生效；请检查存储空间或权限后重试');
-          assert(false, error, 'PERSIST_FAILED');
-        }
-        state = deepFreeze(next);
-        blocked = false;
-        revision++;
-        error = null;
-        emit();
+        persist(next, replaceUnreadable);
         return result;
       }
       state = deepFreeze(next);
       revision++;
       if (!blocked) error = storage.save(state);
       emit();
+      return result;
+    },
+    // Memo edits cannot affect cross-module references. Share the immutable
+    // parts of the snapshot and use the same durable write as a full update.
+    updateMemos(mutator) {
+      const draft = { memos: state.memos.slice() };
+      const result = mutator(draft);
+      assert(!result || typeof result.then !== 'function', tr('store.update 必须同步执行'));
+      const memos = validateMemos(draft.memos, state.memos);
+      persist({ ...state, memos });
       return result;
     },
     // Explicit UI recovery confirmation is required before replacing corrupt/unreadable storage.

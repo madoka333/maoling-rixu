@@ -13,7 +13,9 @@ export function searchMemos(memos, query = '') {
     .sort(compareMemos);
 }
 export function createMemos(store, clock = Date.now) {
-  const commit = mutate => store.update(mutate, { requirePersist: true });
+  const commit = mutate => store.updateMemos
+    ? store.updateMemos(mutate)
+    : store.update(mutate, { requirePersist: true });
   return {
     create(input) {
       const now = clock(), m = { id: id('me'), ...memoFields(input), createdAt: now, updatedAt: now };
@@ -22,9 +24,10 @@ export function createMemos(store, clock = Date.now) {
     },
     update(memoId, patch) {
       commit(s => {
-        const m = s.memos.find(m => m.id === memoId);
-        assert(m, tr('备忘已不存在'), 'NOT_FOUND');
-        Object.assign(m, memoFields({ ...m, ...patch }), { updatedAt: clock() });
+        const index = s.memos.findIndex(m => m.id === memoId);
+        assert(index >= 0, tr('备忘已不存在'), 'NOT_FOUND');
+        const m = s.memos[index];
+        s.memos[index] = { ...m, ...memoFields({ ...m, ...patch }), updatedAt: clock() };
       });
     },
     remove(memoId) {
@@ -34,7 +37,7 @@ export function createMemos(store, clock = Date.now) {
         assert(index >= 0, tr('备忘已不存在'), 'NOT_FOUND');
         [removed] = s.memos.splice(index, 1);
       });
-      return removed;
+      return { ...removed };
     },
     restore(memo) {
       commit(s => {

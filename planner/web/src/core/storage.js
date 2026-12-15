@@ -15,13 +15,14 @@ export const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, settings: settingsFields({}), term: null, courseSchedule: null, courses: [], plans: [], memos: [], decisions: [], ledger: validateLedger(), importantDays: [], life: lifeDefaults(), objectives: objectiveDefaults()
 });
 const stamp = n => Number.isSafeInteger(n) && n >= 0;
-function rows(items, prefix, fields) {
+function rows(items, prefix, fields, unchanged = null) {
   assert(Array.isArray(items) && items.length <= 10000, tr('数据列表无效或超过 10000 条'));
   const seen = new Set();
-  return items.map(item => {
+  const result = items.map(item => {
     assert(item && typeof item.id === 'string' && item.id.startsWith(prefix) && item.id.length <= 100
       && !seen.has(item.id), tr('记录 ID 无效或重复'));
     seen.add(item.id);
+    if (unchanged?.has(item)) return item;
     assert(stamp(item.createdAt) && stamp(item.updatedAt), tr('记录时间戳无效'));
     const row = { id: item.id, ...fields(item), createdAt: item.createdAt, updatedAt: item.updatedAt };
     if (prefix === 'pl_') {
@@ -30,7 +31,16 @@ function rows(items, prefix, fields) {
     }
     return row;
   });
+  assert(seen.size === items.length, tr('数据列表无效或超过 10000 条'));
+  return result;
 }
+
+// Only the store can supply a previous snapshot. Imports always validate all
+// rows. Reuse by object identity, never by an ID coming from the caller.
+export function validateMemos(items, previous = null) {
+  return rows(items, 'me_', memoFields, previous && new Set(previous));
+}
+
 export function validateState(raw) {
   assert(raw && [1, 2, 3, 4, 5, 6].includes(raw.schemaVersion), tr('数据版本不支持'));
   assert(Array.isArray(raw.decisions) && raw.decisions.length <= 20, tr('建议历史无效'));
@@ -75,7 +85,7 @@ export function validateState(raw) {
     }
   }
   return { schemaVersion: SCHEMA_VERSION, settings: settingsFields(raw.settings), term, courseSchedule, courses,
-    plans, memos: rows(raw.memos, 'me_', memoFields), decisions, ledger: validateLedger(raw.ledger), importantDays: validateImportantDays(raw.importantDays ?? []), life: validateLife(raw.life), objectives };
+    plans, memos: validateMemos(raw.memos), decisions, ledger: validateLedger(raw.ledger), importantDays: validateImportantDays(raw.importantDays ?? []), life: validateLife(raw.life), objectives };
 }
 export function parseBackup(json) {
   assert(withinBackupLimit(json), tr('备份超过 5 MB 或格式无效'));
