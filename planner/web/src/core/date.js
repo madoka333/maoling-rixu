@@ -36,13 +36,33 @@ export function nextSlot(now = new Date()) {
   d.setMinutes(Math.floor(d.getMinutes() / 30) * 30 + 30);
   return { date: localDate(d), start: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 }
-export function conflicts(plans) {
-  const sorted = plans.filter(p => p.status === 'todo' && isScheduled(p)).slice().sort((a, b) => startMs(a) - startMs(b));
-  const pairs = [];
-  for (let i = 0; i < sorted.length; i++) {
-    for (let j = i + 1; j < sorted.length && startMs(sorted[j]) < endMs(sorted[i]); j++)
-      pairs.push([sorted[i].id, sorted[j].id]);
+function visitConflicts(plans, selected, visit) {
+  const rows = [];
+  for (const p of plans) {
+    if (p.status !== 'todo' || !isScheduled(p)) continue;
+    const start = startMs(p);
+    rows.push({ id: p.id, start, end: start + p.durationMin * 60000 });
   }
+  rows.sort((a, b) => a.start - b.start);
+
+  // An unchanged left endpoint only needs later changed rows. Jump over
+  // unrelated pairs without changing chronological order or equal-time ties.
+  const n = rows.length, next = selected && new Int32Array(n + 1);
+  if (next) {
+    next[n] = n;
+    for (let i = n - 1; i >= 0; i--) next[i] = selected.has(rows[i].id) ? i : next[i + 1];
+  }
+  for (let i = 0; i < n; i++) {
+    const left = rows[i], all = !next || next[i] === i;
+    for (let j = all ? i + 1 : next[i + 1]; j < n && rows[j].start < left.end; j = all ? j + 1 : next[j + 1]) {
+      visit(left.id, rows[j].id);
+    }
+  }
+}
+
+export function conflicts(plans) {
+  const pairs = [];
+  visitConflicts(plans, null, (a, b) => pairs.push([a, b]));
   return pairs;
 }
 export function expandOccurrences(plans, dates) {
@@ -65,14 +85,19 @@ export function expandOccurrences(plans, dates) {
   return out;
 }
 
-export function conflictPairs(plans, dates) {
-  const pairs = conflicts(expandOccurrences(plans, dates));
-  const seen = new Set(), out = [];
-  for (const pair of pairs) {
-    const key = [...pair].sort().join('|');
-    if (!seen.has(key)) { seen.add(key); out.push(pair); }
-  }
-  return out;
+export function conflictPairs(plans, dates, selected = null) {
+  if (selected?.size === 0) return [];
+  const seen = new Map(), pairs = [];
+  visitConflicts(expandOccurrences(plans, dates), selected, (a, b) => {
+    // Keep both IDs intact, including separators in restored IDs.
+    const first = a < b ? a : b, second = a < b ? b : a;
+    if (!seen.has(first)) seen.set(first, new Set());
+    const partners = seen.get(first);
+    if (partners.has(second)) return;
+    partners.add(second);
+    pairs.push([a, b]);
+  });
+  return pairs;
 }
 
 export function groupPlans(plans, now = new Date()) {

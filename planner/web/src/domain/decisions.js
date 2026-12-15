@@ -22,15 +22,15 @@ export function createDecisions(store, clock = Date.now) {
       return p.date === after.date && p.start === after.start && p.durationMin === after.durationMin ? []
         : [{ id: p.id, title: p.title, before: { date: p.date, start: p.start, durationMin: p.durationMin }, after }];
     });
-    const proposed = state.plans.map(p => ({ ...p, ...changes.find(c => c.id === p.id)?.after }));
-    const changedIds = new Set(changes.map(c => c.id));
+    if (!changes.length) return { changes, rejected, conflicts: [] };
+    const changed = new Map(changes.map(c => [c.id, c.after]));
+    const proposed = state.plans.map(p => changed.has(p.id) ? { ...p, ...changed.get(p.id) } : p);
     const dates = [...new Set(changes.flatMap(c => [addDays(c.after.date, -1), c.after.date, addDays(c.after.date, 1)]))].filter(Boolean);
     const timetable = getActiveTimetable(state);
     const courseBlocks = timetable.term
       ? courseOccurrenceBlocks(timetable.courses, dates, timetable.term, timetable.courseSchedule) : [];
     return { changes, rejected,
-      conflicts: conflictPairs([...proposed, ...courseBlocks], dates)
-        .filter(pair => pair.some(id => changedIds.has(id))) };
+      conflicts: conflictPairs([...proposed, ...courseBlocks], dates, changed) };
   }
   return {
     isStale: d => d.contextHash !== hash(store.getState()),
