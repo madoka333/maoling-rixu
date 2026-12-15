@@ -6,6 +6,7 @@
 - 外观设置可预览实际渐变和按钮色。手机的完成按钮保持 48 × 48 px 点击范围，固定导航不再实时模糊背景。[#23](https://github.com/madoka333/maoling-rixu/pull/23)
 - 复用图标并压缩样式，APK 约 544 KiB，Windows 轻量 ZIP 约 616 KiB。应用 ID 和 Android 签名证书与上一版相同，versionCode 为 27。[#24](https://github.com/madoka333/maoling-rixu/pull/24)
 - 修复窄屏点击区与详情行重叠，保留时钟右对齐和优先级文字的完整性。[#25](https://github.com/madoka333/maoling-rixu/pull/25)
+- 修复手机底部导航下方露字、误触的问题。列表末尾和提示会为系统手势区留出空间。
 
 ## [2.2.0](https://github.com/madoka333/maoling-rixu/releases/tag/v2.2.0) · 2026-12-15
 

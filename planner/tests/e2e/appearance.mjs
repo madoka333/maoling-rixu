@@ -115,8 +115,32 @@ try {
       return node && node.classList.contains('done') !== done;
     }, [selector, wasDone], { timeout: 4000 });
   }
-  await mobile.close();
   console.log('PASS completion controls: both 48px touch targets work beyond their visible markers');
+
+  await mobile.goto('http://127.0.0.1:' + port + '/#/settings');
+  await mobile.locator('#reminder-lead').waitFor();
+  for (const [width, inset] of [[320, 10], [390, 34], [768, 54]]) {
+    await mobile.setViewportSize({ width, height: 640 });
+    const layout = await mobile.evaluate(gap => {
+      if (gap > 10) document.documentElement.style.setProperty('--nav-gap', gap + 'px');
+      const nav = document.querySelector('.bottom-nav');
+      const bar = nav.querySelector('.bottom-nav-inner').getBoundingClientRect();
+      const main = document.querySelector('main');
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const last = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom);
+      return {
+        gap: innerHeight - bar.bottom,
+        covered: [1, innerWidth / 2, innerWidth - 1].every(x => nav.contains(document.elementFromPoint(x, innerHeight - 1))),
+        reachable: last < bar.top,
+        clear: document.querySelector('#toast-root').getBoundingClientRect().bottom < bar.top
+      };
+    }, inset);
+    assert.deepEqual(layout, { gap: inset, covered: true, reachable: true, clear: true });
+  }
+  await mobile.locator('.bottom-nav [href="#/memos"]').tap();
+  await mobile.locator('main[data-route="memos"]').waitFor();
+  await mobile.close();
+  console.log('PASS mobile navigation: safe area covers underlying controls and leaves the last row and toasts reachable');
 } finally {
   await browser.close();
   server.closeAllConnections();
