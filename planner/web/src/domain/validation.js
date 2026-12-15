@@ -1,3 +1,4 @@
+import { paletteFor } from './palettes.js';
 import { keyLimit } from '../core/credentials.js';
 import { assert, text } from '../core/errors.js';
 import { startMs, validDate, validTime, nextOccurrence } from '../core/date.js';
@@ -131,6 +132,7 @@ export function settingsFields(input) {
     apiBaseUrl: text(input.apiBaseUrl ?? '', 2048, '服务地址', true),
     apiKey: text(input.apiKey ?? '', keyLimit(input.apiKey), 'Key', true),
     model: text(input.model ?? '', 200, '模型', true), theme: input.theme ?? 'system',
+    palette: paletteFor(input.palette).id,
     timetableEnabled,
     reminderEnabled: input.reminderEnabled ?? false,
     reminderLeadMin: input.reminderLeadMin ?? 5

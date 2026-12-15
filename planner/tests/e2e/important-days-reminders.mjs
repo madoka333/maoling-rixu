@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { startRixuServer } from '../../scripts/serve.mjs';
 
@@ -13,9 +14,13 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/__modules/**', async route => {
     const path = new URL(route.request().url()).pathname.slice('/__modules/'.length);
-    assert.match(path, /^(?:index\.js|(?:ui|core|domain|screens|ai)\/[a-z-]+\.js)$/);
-    const body = await readFile(new URL('../../web/src/' + path, import.meta.url));
-    await route.fulfill({ contentType: 'text/javascript', body });
+    assert.ok(['ui/reminders.js', 'screens/important-days.js'].includes(path));
+    // Inline local JSON like the production build. No extra network access or CSP exceptions.
+    const { outputFiles } = await build({
+      entryPoints: [fileURLToPath(new URL('../../web/src/' + path, import.meta.url))],
+      format: 'esm', bundle: true, write: false
+    });
+    await route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
   });
   await page.goto('http://127.0.0.1:' + port + '/#/today');
   await page.waitForSelector('[data-route]');

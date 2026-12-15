@@ -227,12 +227,14 @@ public final class AiBridge implements AutoCloseable {
     }
 
     @JavascriptInterface
-    public void setChrome(boolean dark) {
+    public void setChrome(boolean dark, String canvas) {
         if (closed) return;
         activity.runOnUiThread(() -> {
             if (closed) return;
-            activity.getWindow().setStatusBarColor(Color.parseColor(dark ? "#101F20" : "#F6F6EF"));
-            activity.getWindow().setNavigationBarColor(Color.parseColor(dark ? "#101F20" : "#F6F6EF"));
+            int color = Color.parseColor(canvas != null && canvas.matches("#[0-9a-fA-F]{6}")
+                    ? canvas : dark ? "#101F20" : "#F6F6EF");
+            activity.getWindow().setStatusBarColor(color);
+            activity.getWindow().setNavigationBarColor(color);
             View decor = activity.getWindow().getDecorView();
             int flags = decor.getSystemUiVisibility();
             int lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;

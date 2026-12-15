@@ -1,0 +1,37 @@
+.appearance .settings-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.appearance .settings-head p { margin: 0; }
+.appearance .theme-row .segmented { padding: 4px; box-shadow: none; background: var(--surface-2); border: 0; }
+.appearance .theme-row .seg-btn { min-height: 48px; padding: 6px 4px; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.appearance .theme-row .seg-btn.active {
+  background: var(--paper); box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 3px #0001;
+  color: var(--action-color); font-weight: 700;
+}
+.appearance .seg-btn:focus-visible { outline-offset: -2px; }
+.palette-options { margin: 16px 0 0; padding: 0; min-width: 0; border: 0; }
+.palette-options legend { font-size: 13px; line-height: 1.5; font-weight: 600; margin-bottom: 10px; padding: 0; }
+.palette-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.palette-choice { position: relative; min-width: 0; display: flex; cursor: pointer; }
+.palette-choice input { position: absolute; inset: 0; height: 100%; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.palette-tile {
+  flex: 1; display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 5px 5px 8px;
+  border: 1px solid var(--border-normal); border-radius: 12px; font-weight: 500;
+  text-align: center; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; color: var(--text-secondary);
+}
+.palette-stripe {
+  display: block; border-radius: 7px; height: 32px;
+  background: linear-gradient(112deg, var(--sample-deep) 0 36%, var(--sample-pale) 36% 75%, var(--sample-mark) 75%);
+}
+.palette-choice input:checked + .palette-tile {
+  border-color: var(--action-color); box-shadow: inset 0 0 0 1px var(--action-color);
+  background: var(--action-faint); color: var(--action-color); font-weight: 700;
+}
+.palette-choice input:checked + .palette-tile .palette-stripe::before {
+  content: '✓'; display: grid; place-items: center; width: 28%; height: 100%; color: white; font-weight: 700;
+}
+.palette-choice:hover .palette-tile { border-color: var(--action-color); }
+.palette-choice input:focus-visible + .palette-tile { outline: 2px solid var(--action-color); outline-offset: 2px; }
+@media (max-width: 350px) { .palette-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (forced-colors: active) {
+  .palette-choice input:checked + .palette-tile, .appearance .seg-btn.active { outline: 2px solid Highlight; }
+  .palette-stripe { forced-color-adjust: none; }
+}

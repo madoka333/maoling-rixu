@@ -43,6 +43,7 @@ export function createSettings(store, host = globalThis) {
       next.settings.apiBaseUrl = current.apiBaseUrl;
       next.settings.model = current.model;
       next.settings.theme = current.theme;
+      next.settings.palette = current.palette;
       // The timetable switch is a local preference like the theme/endpoint.
       // Imported course data is restored but stays dormant when this device is off.
       next.settings.timetableEnabled = current.timetableEnabled;
