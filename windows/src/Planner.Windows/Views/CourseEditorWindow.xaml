@@ -5,19 +5,19 @@
         FocusManager.FocusedElement="{Binding ElementName=TitleBox}"
         WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/maolingrixu.ico" Style="{StaticResource Editor}">
     <DockPanel Margin="20">
-        <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="新建课程" FontSize="20" FontWeight="Bold" Foreground="#153635"/>
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="新建课程" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"/>
         <Border DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="取消" Style="{StaticResource Flat}" Width="88" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True"/>
                 <Button Content="保存" Style="{StaticResource Primary}" Width="88" Click="Save_Click" IsDefault="True"/>
             </StackPanel>
         </Border>
-        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Foreground="#B04031" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,8,0,0"/>
+        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{DynamicResource StampBrush}" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,8,0,0"/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
-                <TextBlock Text="课程名" Foreground="#3B5554" Margin="0,10,0,4"/>
+                <TextBlock Text="课程名" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                 <TextBox x:Name="TitleBox" TextChanged="TitleChanged" AutomationProperties.Name="课程名" Padding="6,4" MaxLength="80"/>
-                <TextBlock Text="地点" Foreground="#3B5554" Margin="0,10,0,4"/>
+                <TextBlock Text="地点" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                 <TextBox x:Name="LocationBox" Padding="6,4" MaxLength="100"/>
                 <Grid Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
@@ -26,7 +26,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="星期" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBlock Text="星期" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                         <ComboBox x:Name="WeekdayBox" Padding="6,4">
                             <ComboBoxItem Content="周一" Tag="1"/>
                             <ComboBoxItem Content="周二" Tag="2"/>
@@ -39,11 +39,11 @@
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="教学周（如 1-16单、3,5,7）" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBlock Text="教学周（如 1-16单、3,5,7）" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                         <TextBox x:Name="WeeksBox" Padding="6,4"/>
                     </StackPanel>
                 </Grid>
-                <TextBlock Text="时间方式" Foreground="#3B5554" Margin="0,12,0,4"/>
+                <TextBlock Text="时间方式" Foreground="{DynamicResource Ink2Brush}" Margin="0,12,0,4"/>
                 <ComboBox x:Name="ModeBox" Padding="6,4" SelectionChanged="Mode_Changed">
                     <ComboBoxItem Content="按节次" Tag="periods"/>
                     <ComboBoxItem Content="固定时间" Tag="fixed"/>
@@ -56,11 +56,11 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="开始节次" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBlock Text="开始节次" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                         <TextBox x:Name="StartPeriodBox" Padding="6,4" MaxLength="2"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="结束节次" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBlock Text="结束节次" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                         <TextBox x:Name="EndPeriodBox" Padding="6,4" MaxLength="2"/>
                     </StackPanel>
                 </Grid>
@@ -71,15 +71,15 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="开始（HH:mm）" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBlock Text="开始（HH:mm）" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                         <TextBox x:Name="StartBox" Padding="6,4" MaxLength="5"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="时长（分钟）" Foreground="#3B5554" Margin="0,10,0,4"/>
+                        <TextBlock Text="时长（分钟）" Foreground="{DynamicResource Ink2Brush}" Margin="0,10,0,4"/>
                         <TextBox x:Name="DurationBox" Padding="6,4" MaxLength="3"/>
                     </StackPanel>
                 </Grid>
-                <TextBlock Text="课程备注" Foreground="#3B5554" Margin="0,12,0,4"/>
+                <TextBlock Text="课程备注" Foreground="{DynamicResource Ink2Brush}" Margin="0,12,0,4"/>
                 <TextBox x:Name="NoteBox" AutomationProperties.Name="课程备注" MaxLength="300" Padding="6,4" Height="56"
                          TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
             </StackPanel>
