@@ -65,7 +65,7 @@ let courseRecogController = null;
 let courseImagePrepareToken = 0;
 let courseImagePrepareQueue = Promise.resolve();
 let shellCache = { head: '', foot: '' };
-let chromeCanvas = null;
+let appliedPalette = null;
 let changingAppearance = false;
 
 const ui = {
@@ -137,9 +137,11 @@ function applyTheme() {
   const dark = isDark();
   const mode = dark ? 'dark' : 'light';
   const palette = paletteFor(state.settings.palette);
-  const canvas = palette[mode].canvas;
-  if (canvas === chromeCanvas) return;
-  chromeCanvas = canvas;
+  // Theme variants may share a canvas but differ in their accents and gradient.
+  const colors = palette[mode];
+  if (colors === appliedPalette) return;
+  appliedPalette = colors;
+  const canvas = colors.canvas;
   const root = document.documentElement;
   root.dataset.palette = palette.id;
   root.dataset.theme = mode;

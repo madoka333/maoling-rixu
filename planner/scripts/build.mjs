@@ -66,12 +66,12 @@ let css = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'workspace
 // Keep the initial paint and desktop resources in sync with the same color table.
 const palettes = JSON.parse(fs.readFileSync(path.join(root, '../shared/palettes.json'), 'utf8'));
 const declarations = colors => Object.entries(colors).map(([key, value]) => '--' + key + ':' + value).join(';');
-for (const [index, { id, name, light, dark, ...hero }] of palettes.entries()) {
+for (const [index, { id, light, dark }] of palettes.entries()) {
   const selector = index === 0 ? ':root' : ':root[data-palette="' + id + '"]';
-  css += '\n' + selector + '{' + declarations({ ...hero, ...light }) + '}\n' +
+  css += '\n' + selector + '{' + declarations(light) + '}\n' +
     selector + '[data-theme="dark"]{' + declarations(dark) + '}\n';
   css += '.palette-choice[data-sample="' + id + '"]{' + declarations({
-    'sample-deep': hero['hero-start'], 'sample-pale': light['action-faint'], 'sample-mark': hero.highlight
+    'sample-deep': light['action-color'], 'sample-pale': light['hero-start'], 'sample-mark': light['hero-end']
   }) + '}\n';
 }
 

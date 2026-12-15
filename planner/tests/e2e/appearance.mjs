@@ -19,7 +19,9 @@ try {
     const mode = id => page.locator('[data-action="set-theme"][data-value="' + id + '"]');
     const appearance = () => page.evaluate(() => {
       const root = document.documentElement;
-      return [root.dataset.palette, root.dataset.theme, getComputedStyle(root).getPropertyValue('--canvas').trim(),
+      const styles = getComputedStyle(root);
+      const colors = ['canvas', 'action-color', 'hero-start', 'hero-end'].map(key => styles.getPropertyValue('--' + key).trim());
+      return [root.dataset.palette, root.dataset.theme, ...colors,
         document.querySelector('meta[name="theme-color"]').content, ...window.chromeColor];
     });
     await page.locator('#reminder-lead').fill('18');
@@ -27,8 +29,10 @@ try {
       await mode(tone).click();
       for (const palette of palettes) {
         await choice(palette.id).check();
-        const canvas = palette[tone].canvas;
-        assert.deepEqual(await appearance(), [palette.id, tone, canvas, canvas, tone === 'dark', canvas]);
+        const colors = palette[tone];
+        const { canvas } = colors;
+        assert.deepEqual(await appearance(), [palette.id, tone, canvas, colors['action-color'],
+          colors['hero-start'], colors['hero-end'], canvas, tone === 'dark', canvas]);
         assert.equal(await page.locator('#reminder-lead').inputValue(), '18');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }

@@ -37,7 +37,7 @@ public final class MainActivity extends Activity {
         setSystemBars();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor(isNight() ? "#101F20" : "#F6F6EF"));
+        webView.setBackgroundColor(Color.parseColor(isNight() ? "#121520" : "#F5FAF9"));
         configureWebView(webView);
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -262,7 +262,7 @@ public final class MainActivity extends Activity {
     }
 
     private void setSystemBars() {
-        int ground = Color.parseColor(isNight() ? "#101F20" : "#F6F6EF");
+        int ground = Color.parseColor(isNight() ? "#121520" : "#F5FAF9");
         getWindow().setStatusBarColor(ground);
         getWindow().setNavigationBarColor(ground);
         View decor = getWindow().getDecorView();
