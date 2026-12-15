@@ -32,3 +32,38 @@ test('dense unrelated overlaps do not produce spurious draft conflicts', () => {
   const overlap = findManualPlanConflicts({ date: '2026-10-20', start: '08:30', durationMin: 30 }, plans);
   assert.equal(overlap.conflicts.length, 2000);
 });
+
+test('changed conflicts match the filtered full list in order across repeats and midnight', () => {
+  const dates = ['2026-10-20', '2026-10-21'];
+  const row = (id, start, extra) => ({ id, start, date: dates[0], status: 'todo', durationMin: 30, ...extra });
+  const plans = [
+    row('overnight', '23:50', { date: '2026-10-19' }), row('early', '00:00'),
+    row('touch', '00:20'), row('daily', '08:00', { repeat: 'daily' }),
+    row('course_1', '08:00'), row('repeated', '08:10', { repeat: 'daily' }),
+    row('inactive', '08:00', { status: 'done' }), row('later', '08:10', { date: dates[1] })
+  ];
+  const all = conflictPairs(plans, dates);
+  assert.deepEqual(all, [['overnight', 'early'], ['early', 'touch'], ['daily', 'course_1'],
+    ['daily', 'repeated'], ['course_1', 'repeated'], ['daily', 'later'], ['repeated', 'later']]);
+  for (const ids of [[], ['missing'], ['daily'], ['early', 'repeated'], ['course_1', 'overnight'], plans.map(p => p.id)]) {
+    const changed = new Set(ids);
+    assert.deepEqual(conflictPairs(plans, dates, changed), all.filter(pair => pair.some(id => changed.has(id))));
+  }
+});
+
+test('dense simultaneous plans only emit pairs touching the selected plan', () => {
+  const date = '2026-10-20';
+  const plans = Array.from({ length: 2000 }, (_, i) => ({ id: 'pl_' + i, date, start: '08:00', durationMin: 45, status: 'todo' }));
+  const pairs = conflictPairs(plans, [date], new Set(['pl_1000']));
+  assert.equal(pairs.length, 1999);
+  assert.deepEqual(pairs[0], ['pl_0', 'pl_1000']);
+  assert.deepEqual(pairs.at(-1), ['pl_1000', 'pl_1999']);
+});
+
+test('distinct restored IDs containing separators do not collapse into one conflict', () => {
+  const date = '2026-10-20';
+  const plans = ['pl_a', 'pl_b|pl_c', 'pl_a|pl_b', 'pl_c'].map((id, i) => ({
+    id, date, start: i < 2 ? '08:00' : '12:00', durationMin: 10, status: 'todo'
+  }));
+  assert.deepEqual(conflictPairs(plans, [date]), [['pl_a', 'pl_b|pl_c'], ['pl_a|pl_b', 'pl_c']]);
+});
