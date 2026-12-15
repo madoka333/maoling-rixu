@@ -1,7 +1,7 @@
 import { language, tr } from '../i18n/index.js';
 import { btn, esc, sheet, pageHead } from '../ui/components.js';
 import { localDate } from '../core/date.js';
-import { objectiveProgress, effortContext } from '../domain/objectives.js';
+import { objectiveProgress, createProgressReader, effortContext } from '../domain/objectives.js';
 
 export const amount = (n, metric) => metric === 'minutes' ? (Math.floor(n / 60) ? Math.floor(n / 60) + ' ' + tr('小时') : '') + (n % 60 ? (n >= 60 ? ' ' : '') + n % 60 + ' ' + tr('分钟') : n ? '' : tr('0 分钟')) : n + ' ' + tr('次');
 export const goalTabs = route => '<nav class="objective-tabs" aria-label="' + tr('计划视图') + '"><a href="#/plans"' + (route === 'plans' ? ' aria-current="page"' : '') + '>' + tr('计划列表') + '</a><a href="#/goals"' + (route === 'goals' ? ' aria-current="page"' : '') + '>' + tr('目标推进') + '</a></nav>';
@@ -16,21 +16,35 @@ export function objectiveSummary(state) {
   if (!p) return '';
   return '<section class="objective-summary"><div><span class="eyebrow">' + tr('FOCUS / 当前重点') + '</span><h3>' + esc(p.goal.title) + '</h3><p>' + amount(p.effective, p.goal.metric) + ' / ' + amount(p.target, p.goal.metric) + ' · ' + goalState(p) + '</p>' + meter(p) + '</div>' + act(tr('继续推进'), 'objective-open', p.goal.id) + '</section>';
 }
-function linkedPlans(state, goalId, childId) {
-  return state.plans.filter(p => {
-    const ref = p.objectiveRef ?? state.plans.find(x => x.id === p.sourceGoalId)?.objectiveRef;
-    return ref?.goalId === goalId && ref.childId === childId;
-  });
+function linkedPlansByChild(plans, goalId) {
+  const parents = new Map(), byChild = new Map();
+  for (const p of plans) {
+    if (p.objectiveRef?.goalId === goalId) parents.set(p.id, p.objectiveRef);
+  }
+  // An execution can precede its parent in a backup. Direct links win.
+  for (const p of plans) {
+    const ref = p.objectiveRef ?? parents.get(p.sourceGoalId);
+    if (ref?.goalId !== goalId) continue;
+    if (!byChild.has(ref.childId)) byChild.set(ref.childId, []);
+    byChild.get(ref.childId).push(p);
+  }
+  return byChild;
 }
 export function renderObjectives({ state, ui }) {
   const all = state.objectives.goals, visible = all.filter(g => ui.objectiveArchive ? g.status === 'archived' : g.status !== 'archived');
   const selected = visible.find(g => g.id === ui.objectiveId) ?? visible.find(g => g.id === state.objectives.primaryId) ?? visible[0];
-  const cards = visible.map(g => { const p = objectiveProgress(state.objectives, g.id); return '<button type="button" class="objective-pick' + (selected?.id === g.id ? ' active' : '') + '" data-action="objective-select" data-goal="' + esc(g.id) + '"><span>' + (g.id === state.objectives.primaryId ? tr('✦ 首页重点 ·') + ' ' : '') + goalState(p) + '</span><b>' + esc(g.title) + '</b><small>' + amount(p.effective, g.metric) + ' / ' + amount(p.target, g.metric) + '</small>' + meter(p) + '</button>'; }).join('');
+  const progressFor = selected && createProgressReader(state.objectives);
+  const selectedProgress = selected && progressFor(selected);
+  const cards = visible.map(g => {
+    const p = g === selected ? selectedProgress : progressFor(g);
+    return '<button type="button" class="objective-pick' + (selected?.id === g.id ? ' active' : '') + '" data-action="objective-select" data-goal="' + esc(g.id) + '"><span>' + (g.id === state.objectives.primaryId ? tr('✦ 首页重点 ·') + ' ' : '') + goalState(p) + '</span><b>' + esc(g.title) + '</b><small>' + amount(p.effective, g.metric) + ' / ' + amount(p.target, g.metric) + '</small>' + meter(p) + '</button>';
+  }).join('');
   let detail = '<section class="objective-empty"><h2>' + tr('把想做到的事，拆成可执行的小目标。') + '</h2><p>' + tr('每个小目标设置次数或时长额度；安排计划后，随时记录实际投入。') + '</p>' + act(tr('创建主目标'), 'objective-new', '') + '</section>';
   if (selected) {
-    const g = selected, p = objectiveProgress(state.objectives, g.id);
+    const g = selected, p = selectedProgress;
+    const byChild = p.children.length ? linkedPlansByChild(state.plans, g.id) : new Map();
     const children = p.children.map(c => {
-      const plans = linkedPlans(state, g.id, c.id), editable = g.status === 'active';
+      const plans = byChild.get(c.id) ?? [], editable = g.status === 'active';
       return '<article class="objective-child"><div class="objective-child-head"><h3>' + esc(c.title) + '</h3><span class="chip">' + (c.achieved ? tr('已达标') : tr('推进中')) + '</span></div><p class="objective-child-count"><b>' + amount(c.effective, g.metric) + '</b> / ' + amount(c.target, g.metric) + '</p>' + meter(c) + '<p class="form-hint">' + tr('实际') + ' ' + amount(c.actual, g.metric) + ' ' + tr('· 超额') + ' ' + amount(c.extra, g.metric) + '</p>' + (c.note ? '<p>' + esc(c.note) + '</p>' : '') + '<div class="objective-actions">' + act(tr('安排计划'), 'objective-schedule', g.id, c.id, { disabled: !editable, variant: 'primary' }) + act(tr('关联已有计划'), 'objective-attach', g.id, c.id, { disabled: !editable }) + act(tr('记录投入'), 'objective-record-child', g.id, c.id, { disabled: !editable }) + act(tr('投入明细'), 'objective-log', g.id, c.id) + act(tr('编辑额度'), 'objective-child-edit', g.id, c.id) + act(tr('删除空目标'), 'objective-child-remove', g.id, c.id) + '</div>' +
         (plans.length ? '<details class="objective-plans"><summary>' + tr('关联计划 ·') + ' ' + plans.length + ' ' + tr('项') + '</summary>' + plans.slice(0, 100).map(plan => '<div><button class="btn btn-ghost" data-action="open-plan" data-id="' + esc(plan.id) + '">' + esc(plan.title) + '</button>' + btn(tr('记录投入'), { action: 'objective-record', id: plan.id, size: 'sm', disabled: !editable }) + '</div>').join('') + '</details>' : '<p class="form-hint">' + tr('尚未安排计划，安排本身不会增加目标进度。') + '</p>') + '</article>';
     }).join('');
@@ -64,7 +78,9 @@ export function renderObjectiveSheet({ state, ui }) {
     return sheet({ title: tr('修改投入记录'), body: '<form id="objective-effort-form" class="form-stack" data-form="objective-effort">' + '<p>' + esc(e?.planTitle ?? '') + ' · ' + esc(e?.childTitle ?? '') + '</p>' + field(tr('实际新增量（') + (e?.metric === 'minutes' ? tr('分钟') : tr('次')) + '）', input('units', e?.units, 'type="number" min="1" max="' + (e?.metric === 'minutes' ? 1440 : 100000) + '" step="1" required')) + field(tr('备注'), input('note', e?.note, 'maxlength="1000"')) + '<p class="form-hint">' + tr('仅修正这条投入，不改变计划完成状态和心愿积分。') + '</p>' + error + '</form>', footer: footer('objective-effort-form') });
   }
   if (d.type === 'objective-attach' || d.type === 'objective-pick-plan') {
-    const plans = d.type === 'objective-pick-plan' ? linkedPlans(state, d.goalId, d.childId) : state.plans.filter(p => !p.sourceGoalId);
+    const plans = d.type === 'objective-pick-plan'
+      ? linkedPlansByChild(state.plans, d.goalId).get(d.childId) ?? []
+      : state.plans.filter(p => !p.sourceGoalId);
     return sheet({ title: d.type === 'objective-attach' ? tr('关联已有计划') : tr('选择本次执行的计划'), body: '<p class="form-hint">' + tr('关联不会补记过去的完成；投入从你确认记录时开始。已有投入的计划保持原归属。') + '</p><div class="form-stack">' + (plans.map(p => btn(p.title, { action: d.type === 'objective-attach' ? 'objective-attach-confirm' : 'objective-record', id: p.id, extra: attrs(d.goalId, d.childId) })).join('') || '<p>' + tr('还没有可选择的计划，先安排一次行动。') + '</p>') + '</div>', footer: btn(tr('关闭'), { action: 'close-sheet' }) });
   }
   if (d.type === 'objective-log') {

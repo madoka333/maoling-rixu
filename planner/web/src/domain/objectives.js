@@ -60,13 +60,26 @@ function childProgress(child, actualById) {
 
 export function objectiveProgress(objectives, goalId) {
   const goal = objectives?.goals?.find(goal => goal.id === goalId);
-  if (!goal) return null;
+  return goal ? progressFromTotals(goal, effortTotals(objectives, goalId)) : null;
+}
+
+function effortTotals(objectives, onlyGoalId = null) {
   const actualById = new Map();
   for (const effort of objectives.efforts ?? []) {
-    if (effort.active !== true) continue;
+    if (effort.active !== true || (onlyGoalId != null && effort.goalId !== onlyGoalId)) continue;
     const key = effortKey(effort.goalId, effort.childId);
     actualById.set(key, (actualById.get(key) ?? 0) + effort.units);
   }
+  return actualById;
+}
+
+// Scope totals to one render. Never reuse them after a write or an undo.
+export function createProgressReader(objectives) {
+  const actualById = effortTotals(objectives);
+  return goal => progressFromTotals(goal, actualById);
+}
+
+function progressFromTotals(goal, actualById) {
   const children = (goal.children ?? []).map(child => childProgress({ ...child, goalId: goal.id }, actualById));
   const target = children.reduce((sum, child) => sum + child.target, 0);
   const actual = children.reduce((sum, child) => sum + child.actual, 0);

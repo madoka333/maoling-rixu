@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  objectiveDefaults, validateObjectives, objectiveProgress, effortContext,
+  objectiveDefaults, validateObjectives, objectiveProgress, createProgressReader, effortContext,
   addEffortToState, createObjectives
 } from '../../web/src/domain/objectives.js';
+import { renderObjectives, renderObjectiveSheet } from '../../web/src/screens/objectives.js';
 
 const T0 = 1_700_000_000_000;
 const REF = { goalId: 'og_1', childId: 'oc_1' };
@@ -378,4 +379,41 @@ test('失败不发布：校验失败和保存失败都保留旧状态', () => {
     units: 1, requestId: 'bad', goalId: 'og_1', childId: 'missing'
   }, T0));
   assert.equal(direct.objectives.efforts.length, 0);
+});
+
+test('目标列表共用本次投入汇总，撤销、超额和归档不串到其他目标', () => {
+  const goals = [goal({ children: [child()] }),
+    goal({ id: 'og_2', status: 'paused', children: [child({ id: 'oc_2' })] }),
+    goal({ id: 'og_3', status: 'archived', children: [child({ id: 'oc_3' })] })];
+  const efforts = [effort({ units: 12 }), effort({ units: 40, active: false }),
+    effort({ goalId: 'og_2', childId: 'oc_2', units: 3 }), effort({ goalId: 'og_3', childId: 'oc_3', units: 4 })];
+  const objectives = { goals, efforts, primaryId: goals[0].id };
+  const read = createProgressReader(objectives);
+  assert.deepEqual(goals.map(read), goals.map(g => objectiveProgress(objectives, g.id)));
+  assert.deepEqual(goals.map(g => read(g).actual), [12, 3, 4]);
+  assert.equal(read(goals[0]).extra, 2);
+  efforts[0].active = false;
+  assert.equal(createProgressReader(objectives)(goals[0]).actual, 0);
+  assert.equal(read(goals[0]).actual, 12);
+  let scans = 0;
+  objectives.efforts = { *[Symbol.iterator]() { scans++; yield* efforts; } };
+  renderObjectives({ state: stateWith(objectives), ui: {} });
+  assert.equal(scans, 1);
+  renderObjectives({ state: stateWith(objectives), ui: { objectiveArchive: true } });
+  assert.equal(scans, 2);
+});
+
+test('目标详情和选择弹窗按原顺序列出关联计划，支持先出现的执行项及直接归属', () => {
+  const objectives = { goals: [goal({ children: [child(), child({ id: 'oc_2' })] })], efforts: [] };
+  const plans = [plan({ id: 'pl_child', sourceGoalId: 'pl_parent' }),
+    plan({ id: 'pl_other', objectiveRef: { ...REF, goalId: 'other' }, sourceGoalId: 'pl_parent' }),
+    plan({ id: 'pl_parent', objectiveRef: REF }), plan({ id: 'pl_missing', sourceGoalId: 'missing' }),
+    plan({ id: 'pl_direct', objectiveRef: { ...REF, childId: 'oc_2' } })];
+  const state = stateWith(objectives, plans);
+  const detail = renderObjectives({ state, ui: {} });
+  assert.deepEqual([...detail.matchAll(/data-action="open-plan" data-id="([^"]+)"/g)].map(m => m[1]),
+    ['pl_child', 'pl_parent', 'pl_direct']);
+  const picker = renderObjectiveSheet({ state, ui: { sheet: { type: 'objective-pick-plan', ...REF } } });
+  assert.match(picker, /pl_child.*pl_parent/);
+  assert.doesNotMatch(picker, /pl_other|pl_missing|pl_direct/);
 });
