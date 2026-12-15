@@ -1,6 +1,6 @@
 {
   "name": "maoling-rixu",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "猫铃日序 · 本地优先的日程、备忘与习惯管理",
@@ -19,6 +19,6 @@
   "engines": {
     "node": ">=20"
   },
-  "androidVersionCode": 24,
+  "androidVersionCode": 25,
   "license": "MIT"
 }

@@ -1,9 +1,9 @@
 <div align="center">
   <img src="docs/art/kitten.png" width="92" height="92" alt="抱着记事本的铃铛猫">
   <h1>猫铃日序</h1>
-  <p>把一天的安排和随手记下的事放在一起。</p>
+  <p>轻量、离线的日程本。打开就能安排今天，随手记下一件事。</p>
   <p>Android · Windows x64 · 浏览器预览</p>
-  <p><a href="#开始使用">开始使用</a> · <a href="#从源码构建">构建与测试</a> · <a href="PRIVACY.md">隐私</a> · <a href="README.en.md">English</a></p>
+  <p><a href="https://github.com/madoka333/maoling-rixu/releases/latest">下载最新版</a> · <a href="#开始使用">开始使用</a> · <a href="#从源码构建">构建与测试</a> · <a href="PRIVACY.md">隐私</a> · <a href="README.en.md">English</a></p>
 </div>
 
 <p align="center">
@@ -12,6 +12,28 @@
   <img src="docs/art/tools.png" width="29%" alt="常用工具和设置">
 </p>
 <p align="center"><sub>浏览器移动宽度预览 · 数据均为虚构示例</sub></p>
+
+## 下载与安装
+
+在 [Releases](https://github.com/madoka333/maoling-rixu/releases) 选择适合设备的文件。日程与备忘可以完全离线使用，无需登录。
+
+| 使用环境 | 文件名结尾 | 安装方法 |
+| --- | --- | --- |
+| Android 8.0 及以上 | `-android.apk` | 下载已签名 APK，使用系统安装器打开。 |
+| Windows x64，已装 .NET 8 桌面运行时 | `-win-x64-lite.zip` | 首选轻量版。完整解压后启动 `MaolingRixu.exe`。 |
+| Windows x64，未安装运行时或不确定 | `-win-x64.zip` | 独立版自带运行时，同样需要完整解压。 |
+
+两个 Windows 包的功能和本地数据目录相同。Windows 程序尚未进行 Authenticode 签名。请从本仓库下载并[核对 SHA-256 和升级注意事项](docs/install.md)。GitHub 自动生成的 Source code 是开发源码。
+
+## 选择外观
+
+「设置 → 外观」里可以单独选择明暗模式与主题配色。海盐青、晴空蓝、樱花粉、丁香紫、杏子橙、青芽绿均支持浅色、深色和跟随系统。导入备份保留当前设备的外观。
+
+<p align="center">
+  <img src="docs/art/palettes.png" width="29%" alt="晴空蓝配色设置">
+  <img src="docs/art/sakura.png" width="29%" alt="樱花粉今日页">
+  <img src="docs/art/sky-night.png" width="29%" alt="晴空蓝深色今日页">
+</p>
 
 ## 开始使用
 
@@ -40,7 +62,7 @@
 
 ### 浏览器预览
 
-使用 Node.js 20 或更新版本。在仓库根目录运行以下命令。
+使用 Node.js 20.10 或更新版本。在仓库根目录运行以下命令。
 
 ```sh
 cd planner
@@ -70,10 +92,11 @@ npm run apk
 
 ```powershell
 dotnet run --project windows/src/Planner.Windows/Planner.Windows.csproj
+./windows/Package.ps1 -Lite
 ./windows/Package.ps1
 ```
 
-打包脚本生成自带运行时的 Windows x64 ZIP。完整解压后打开 `MaolingRixu.exe`。重新打包可以传入新的 `-OutputDirectory`。依赖从 NuGet 获取，脚本将实际运行时版本、许可和第三方声明一起放进压缩包。
+带 -Lite 的命令生成依赖系统桌面运行时的轻量包，默认命令生成自带运行时的 Windows x64 ZIP。完整解压后打开 `MaolingRixu.exe`。重新打包可以传入新的 `-OutputDirectory`。依赖从 NuGet 获取，脚本将实际运行时版本、许可和第三方声明一起放进压缩包。
 
 ## 开发与测试
 
