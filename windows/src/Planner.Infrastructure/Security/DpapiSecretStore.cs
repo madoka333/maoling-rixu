@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Security.Cryptography;
 using System.Text;
 using Planner.Core.Ports;
@@ -58,7 +59,7 @@ public sealed class DpapiSecretStore : ISecretStore
     public void Write(Uri endpoint, string secret)
     {
         if (string.IsNullOrWhiteSpace(secret) || secret.Length > 4096 || secret.Any(char.IsControl))
-            throw new ArgumentException("密钥格式不正确。", nameof(secret));
+            throw new ArgumentException(Ui.T("密钥格式不正确。"), nameof(secret));
         var plain = Encoding.UTF8.GetBytes(secret);
         byte[] bytes;
         try { bytes = ProtectedData.Protect(plain, Entropy(endpoint), DataProtectionScope.CurrentUser); }

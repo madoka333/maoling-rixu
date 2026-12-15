@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using Planner.Core.Models;
 
 namespace Planner.Core.Services;
@@ -32,8 +33,8 @@ internal static class SchedulePreview
 
             var duration = plan.DurationMin ?? PlanSchedule.DefaultDuration;
             var start = Minute(day, time);
-            var before = PlanSchedule.IsScheduled(plan) ? $"{plan.Date} {plan.Start}" : "未排期";
-            details.Add($"{plan.Title}    {before} → {change.Date} {change.Start} · {duration} 分钟");
+            var before = PlanSchedule.IsScheduled(plan) ? $"{plan.Date} {plan.Start}" : Ui.T("未排期");
+            details.Add(Ui.F("{0}    {1} → {2} {3} · {4} 分钟", plan.Title, before, change.Date, change.Start, duration));
             targets.Add(new Slot(plan.Title, start, start + duration));
             changes.Add(change);
         }
@@ -46,7 +47,7 @@ internal static class SchedulePreview
             if (++count > ConflictDisplayLimit) return;
             var minute = Math.Max(a.Start, b.Start);
             var day = DateOnly.FromDayNumber((int)(minute / MinutesPerDay));
-            conflicts.Add($"{day:yyyy-MM-dd} {minute / 60 % 24:00}:{minute % 60:00}    {a.Title} 与 {b.Title} 重叠");
+            conflicts.Add(Ui.F("{0} {1}:{2}    {3} 与 {4} 重叠", day.ToString("yyyy-MM-dd"), (minute / 60 % 24).ToString("00"), (minute % 60).ToString("00"), a.Title, b.Title));
         }
 
         for (var i = 0; i < targets.Count; i++)
@@ -77,11 +78,11 @@ internal static class SchedulePreview
                 var start = Minute(day, time);
                 var finish = Minute(day, end);
                 if (finish < start) finish += MinutesPerDay;
-                var slot = new Slot("课程「" + course.Title + "」", start, finish);
+                var slot = new Slot(Ui.F("课程「{0}」", course.Title), start, finish);
                 foreach (var item in nearby) Compare(item, slot);
             }
         }
-        if (count > conflicts.Count) conflicts.Add($"另有 {count - conflicts.Count} 处重叠");
+        if (count > conflicts.Count) conflicts.Add(Ui.F("另有 {0} 处重叠", count - conflicts.Count));
         return new ApplyPreview(changes, conflicts, decision.Order.Count - changes.Count, details);
     }
 }

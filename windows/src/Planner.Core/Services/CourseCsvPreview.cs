@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -82,17 +83,17 @@ public sealed class CourseCsvPreview
                 for (var i = 0; i < width; i++)
                 {
                     var name = CourseCsvReader.FieldName(row.Cells[i]);
-                    if (name is null) { _warnings.Add($"第 {i + 1} 列的表头无法识别，该列不会导入。"); continue; }
+                    if (name is null) { _warnings.Add(Ui.F("第 {0} 列的表头无法识别，该列不会导入。", i + 1)); continue; }
                     if (!columns.TryAdd(name, i)) { Fail("csv.duplicateHeader"); return; }
                 }
                 if (!columns.ContainsKey("title") || !columns.ContainsKey("weekday")) { Fail("csv.header"); return; }
-                if (!columns.ContainsKey("weeks")) _warnings.Add("没有周次列，课程将按全学期安排。");
+                if (!columns.ContainsKey("weeks")) _warnings.Add(Ui.T("没有周次列，课程将按全学期安排。"));
                 continue;
             }
             if (++count > 5000) { Fail("csv.tooManyRows"); return; }
             if (row.Cells.Count != width)
             {
-                Skip(row.Line, $"列数与表头不符，应有 {width} 列。含逗号的单元格请用双引号包住。");
+                Skip(row.Line, Ui.F("列数与表头不符，应有 {0} 列。含逗号的单元格请用双引号包住。", width));
                 continue;
             }
             string Cell(string field) => columns.TryGetValue(field, out var index) ? row.Cells[index] : "";
@@ -102,12 +103,12 @@ public sealed class CourseCsvPreview
             if (!keys.Add(Key(draft, term.TotalWeeks)))
             {
                 Duplicates++;
-                Skip(row.Line, "与已有课程或前面的记录完全相同。");
+                Skip(row.Line, Ui.T("与已有课程或前面的记录完全相同。"));
                 continue;
             }
             if (existing.Count + _rows.Count >= StateValidator.MaxCourses) { Fail("csv.capacity"); return; }
             if (draft.TimeMode == "periods" && !HasSchedule(draft, term))
-                _warnings.Add($"第 {row.Line} 行的节次在当前作息中不完整，对应日期可能不显示时间。");
+                _warnings.Add(Ui.F("第 {0} 行的节次在当前作息中不完整，对应日期可能不显示时间。", row.Line));
             _rows.Add(new CourseCsvRow(row.Line, draft));
         }
         if (count == 0) Fail("csv.header");
@@ -117,7 +118,7 @@ public sealed class CourseCsvPreview
     private void Skip(int line, string reason)
     {
         Skipped++;
-        _warnings.Add($"跳过第 {line} 行 · {reason}");
+        _warnings.Add(Ui.F("跳过第 {0} 行 · {1}", line, reason));
     }
 
     private bool HasSchedule(CourseDraft draft, Term term)
@@ -146,14 +147,14 @@ public sealed class CourseCsvPreview
     {
         course = null;
         var title = cell("title");
-        if (title.Length is 0 or > StateValidator.MaxCourseTitleLength) return "课程名需要 1–80 个字符。";
-        if (cell("location").Length > StateValidator.MaxCourseLocationLength) return "地点不能超过 100 个字符。";
-        if (cell("note").Length > StateValidator.MaxCourseNoteLength) return "备注不能超过 300 个字符。";
+        if (title.Length is 0 or > StateValidator.MaxCourseTitleLength) return Ui.T("课程名需要 1–80 个字符。");
+        if (cell("location").Length > StateValidator.MaxCourseLocationLength) return Ui.T("地点不能超过 100 个字符。");
+        if (cell("note").Length > StateValidator.MaxCourseNoteLength) return Ui.T("备注不能超过 300 个字符。");
         var weekday = ParseDay(cell("weekday"));
-        if (weekday is null) return "星期应为周一至周日或数字 1–7。";
+        if (weekday is null) return Ui.T("星期应为周一至周日或数字 1–7。");
         IReadOnlyList<int> weeks;
         try { weeks = CourseService.ParseWeeks(cell("weeks"), totalWeeks); }
-        catch (ArgumentException) { return $"周次无效，请填写 1–{totalWeeks} 范围内的教学周。"; }
+        catch (ArgumentException) { return Ui.F("周次无效，请填写 1–{0} 范围内的教学周。", totalWeeks); }
         var draft = new CourseDraft(title, cell("location"), cell("note"), Weekday: weekday,
             Weeks: Array.AsReadOnly(weeks.ToArray()));
         var period = cell("periods");
@@ -163,35 +164,35 @@ public sealed class CourseCsvPreview
         var hasClock = start.Length + end.Length + duration.Length > 0;
         if (period.Length > 0)
         {
-            if (period.Length > 64) return "请填写连续节次，例如 1-2。";
-            if (hasClock) return "节次和固定时间只能选一种。";
+            if (period.Length > 64) return Ui.T("请填写连续节次，例如 1-2。");
+            if (hasClock) return Ui.T("节次和固定时间只能选一种。");
             var match = Regex.Match(period, @"^第?\s*([0-9]{1,2})\s*节?(?:\s*[-~—–至]\s*第?\s*([0-9]{1,2})\s*节?)?$");
-            if (!match.Success) return "请填写连续节次，例如 1-2。";
+            if (!match.Success) return Ui.T("请填写连续节次，例如 1-2。");
             var from = int.Parse(match.Groups[1].Value);
             var to = match.Groups[2].Success ? int.Parse(match.Groups[2].Value) : from;
-            if (from < 1 || to < from || to > 20) return "节次请按升序填写 1–20。";
+            if (from < 1 || to < from || to > 20) return Ui.T("节次请按升序填写 1–20。");
             course = draft with { TimeMode = "periods", StartPeriod = from, EndPeriod = to };
             return null;
         }
         if (!hasClock) { course = draft; return null; }
-        if (!StateValidator.TryParseClock(start, out var startClock)) return "开始时间应为 HH:mm。";
+        if (!StateValidator.TryParseClock(start, out var startClock)) return Ui.T("开始时间应为 HH:mm。");
         int? minutes = null;
         if (end.Length > 0)
         {
             if (!StateValidator.TryParseClock(end, out var endClock) || endClock <= startClock)
-                return "结束时间应为 HH:mm，且晚于当天的开始时间。";
+                return Ui.T("结束时间应为 HH:mm，且晚于当天的开始时间。");
             minutes = (int)(endClock - startClock).TotalMinutes;
         }
         if (duration.Length > 0)
         {
             if (!int.TryParse(duration, NumberStyles.None, CultureInfo.InvariantCulture, out var value))
-                return "时长应为整数分钟。";
-            if (minutes is not null && value != minutes) return "时长与起止时间不一致。";
+                return Ui.T("时长应为整数分钟。");
+            if (minutes is not null && value != minutes) return Ui.T("时长与起止时间不一致。");
             minutes = value;
         }
         if (minutes is null or < StateValidator.MinDurationMinutes or > StateValidator.MaxDurationMinutes)
-            return "请填写结束时间或 5–480 分钟的时长。";
-        if (startClock.ToTimeSpan().TotalMinutes + minutes.Value > 1440) return "课程结束时间不能跨到下一天。";
+            return Ui.T("请填写结束时间或 5–480 分钟的时长。");
+        if (startClock.ToTimeSpan().TotalMinutes + minutes.Value > 1440) return Ui.T("课程结束时间不能跨到下一天。");
         course = draft with { TimeMode = "fixed", Start = start, DurationMin = minutes };
         return null;
     }

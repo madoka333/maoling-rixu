@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Text.RegularExpressions;
 using Planner.Core.Models;
 
@@ -112,14 +113,14 @@ public sealed class CourseService
     public static string WeekLabel(IEnumerable<int> weeks)
     {
         var sorted = weeks.Distinct().Order().ToArray();
-        if (sorted.Length == 0) return "全学期";
+        if (sorted.Length == 0) return Ui.T("全学期");
         if (sorted.Length >= 3)
         {
-            if (sorted[^1] - sorted[0] == sorted.Length - 1) return $"第 {sorted[0]}–{sorted[^1]} 周";
+            if (sorted[^1] - sorted[0] == sorted.Length - 1) return Ui.F("第 {0}–{1} 周", sorted[0], sorted[^1]);
             if (sorted.Select((week, i) => week - 2 * i).All(n => n == sorted[0]))
-                return $"第 {sorted[0]}–{sorted[^1]} 周（{(sorted[0] % 2 == 1 ? "单周" : "双周")}）";
+                return Ui.F("第 {0}–{1} 周（{2}）", sorted[0], sorted[^1], sorted[0] % 2 == 1 ? Ui.T("单周") : Ui.T("双周"));
         }
-        return "第 " + string.Join("、", sorted) + " 周";
+        return Ui.F("第 {0} 周", string.Join(Ui.ListSeparator, sorted));
     }
 
     /// <summary>空白、全学期、连续区间、枚举和统一的单双周。非法片段不能扩大课程范围。</summary>

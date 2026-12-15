@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ public partial class PlanEditorWindow : Window
     public PlanEditorWindow(Plan? existing, Func<PlanDraft, SaveResult> save)
     {
         InitializeComponent();
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage(Ui.Language);
         _save = save;
         if (existing is null || !PlanSchedule.IsScheduled(existing))
         {
@@ -31,7 +33,7 @@ public partial class PlanEditorWindow : Window
             return;
         }
 
-        Heading.Text = "编辑计划";
+        Heading.Text = Ui.T("编辑计划");
         TitleBox.Text = existing.Title;
         NoteBox.Text = existing.Note;
         var unscheduled = !PlanSchedule.IsScheduled(existing);
@@ -94,18 +96,18 @@ public partial class PlanEditorWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(TitleBox.Text)) { Fail("请输入计划标题。"); TitleBox.Focus(); return; }
+        if (string.IsNullOrWhiteSpace(TitleBox.Text)) { Fail(Ui.T("请输入计划标题。")); TitleBox.Focus(); return; }
         string? date = null, start = null;
         int? duration = null;
         if (!Unscheduled)
         {
-            if (DateBox.SelectedDate is null) { Fail("请选择日期，或勾选暂不排时间"); return; }
+            if (DateBox.SelectedDate is null) { Fail(Ui.T("请选择日期，或勾选暂不排时间")); return; }
             date = DateOnly.FromDateTime(DateBox.SelectedDate.Value).ToString("yyyy-MM-dd");
             start = StartBox.Text.Trim();
-            if (!StateValidator.TryParseClock(start, out _)) { Fail("开始时间应为 HH:mm，例如 09:30"); return; }
+            if (!StateValidator.TryParseClock(start, out _)) { Fail(Ui.T("开始时间应为 HH:mm，例如 09:30")); return; }
             if (!int.TryParse(DurationBox.Text.Trim(), out var minutes) ||
                 minutes < StateValidator.MinDurationMinutes || minutes > StateValidator.MaxDurationMinutes)
-            { Fail("时长应为 5–480 分钟的整数"); return; }
+            { Fail(Ui.T("时长应为 5–480 分钟的整数")); return; }
             duration = minutes;
         }
 
@@ -113,7 +115,7 @@ public partial class PlanEditorWindow : Window
         var days = repeat == "weekly"
             ? WeekChecks.Where(check => check.IsChecked == true).Select(Weekday).ToList()
             : new List<int>();
-        if (repeat == "weekly" && days.Count == 0) { Fail("每周重复至少要选一天。"); return; }
+        if (repeat == "weekly" && days.Count == 0) { Fail(Ui.T("每周重复至少要选一天。")); return; }
 
         string? repeatEnd = null;
         if (repeat != "none" && RepeatEndBox.SelectedDate is not null)
@@ -123,7 +125,7 @@ public partial class PlanEditorWindow : Window
         if (includeToday && DateOnly.FromDateTime(DateTime.Now) != _openedOn)
         {
             IncludeTodayBox.IsChecked = false;
-            Fail("已经跨日，请关闭后重新打开计划，或取消纳入后保存。");
+            Fail(Ui.T("已经跨日，请关闭后重新打开计划，或取消纳入后保存。"));
             return;
         }
         var draft = new PlanDraft(
@@ -142,7 +144,7 @@ public partial class PlanEditorWindow : Window
 
     private void TitleChanged(object sender, TextChangedEventArgs e)
     {
-        if (ErrorText?.Text == "请输入计划标题。" && !string.IsNullOrWhiteSpace(TitleBox.Text))
+        if (ErrorText?.Text == Ui.T("请输入计划标题。") && !string.IsNullOrWhiteSpace(TitleBox.Text))
             ErrorText.Visibility = Visibility.Collapsed;
     }
 

@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Windows;
 using Planner.Core.Models;
 using System.Windows.Input;
@@ -13,9 +14,10 @@ public partial class MemoEditorWindow : Window
     public MemoEditorWindow(Memo? existing, Func<string, bool, SaveResult> save)
     {
         InitializeComponent();
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage(Ui.Language);
         _save = save;
         if (existing is null) return;
-        Heading.Text = "编辑备忘";
+        Heading.Text = Ui.T("编辑备忘");
         BodyBox.Text = existing.Body;
         BodyBox.CaretIndex = BodyBox.Text.Length;
         PinnedBox.IsChecked = existing.Pinned;
@@ -26,8 +28,8 @@ public partial class MemoEditorWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var body = BodyBox.Text.Trim();
-        if (body.Length == 0) { Fail("备忘不能为空"); return; }
-        if (body.Length > StateValidator.MaxMemoLength) { Fail("备忘不能超过 " + StateValidator.MaxMemoLength + " 字"); return; }
+        if (body.Length == 0) { Fail(Ui.T("备忘不能为空")); return; }
+        if (body.Length > StateValidator.MaxMemoLength) { Fail(Ui.F("备忘不能超过 {0} 字", StateValidator.MaxMemoLength)); return; }
         var result = _save(body, PinnedBox.IsChecked == true);
         if (!result.Ok) { Fail(SaveFeedback.Describe(result)); return; }
         DialogResult = true;
@@ -42,7 +44,7 @@ public partial class MemoEditorWindow : Window
 
     private void BodyChanged(object sender, TextChangedEventArgs e)
     {
-        if (ErrorText?.Text == "备忘不能为空" && !string.IsNullOrWhiteSpace(BodyBox.Text))
+        if (ErrorText?.Text == Ui.T("备忘不能为空") && !string.IsNullOrWhiteSpace(BodyBox.Text))
             ErrorText.Visibility = Visibility.Collapsed;
     }
 

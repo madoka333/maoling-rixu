@@ -29,6 +29,7 @@ public sealed class WindowsBackupTests : IDisposable
             s.Settings.TimetableEnabled = true;
             s.Settings.Theme = "dark";
             s.Settings.Palette = "sky";
+            s.Settings.Language = "de";
             s.Plans.Add(new Plan { Id = "pl_1", Title = "散步", CreatedAt = 1, UpdatedAt = 2 });
             s.Memos.Add(new Memo { Id = "me_1", Body = "带伞", CreatedAt = 3, UpdatedAt = 4 });
             s.Term = new Term { StartDate = "2026-10-26", TotalWeeks = 16 };
@@ -51,6 +52,7 @@ public sealed class WindowsBackupTests : IDisposable
         Assert.Contains(WindowsBackup.Platform, json);
         Assert.DoesNotContain("unshared", json);
         Assert.DoesNotContain("settings", json);
+        Assert.DoesNotContain("language", json);
         var target = Path.Combine(_directory, "target.json");
         var local = Open(target);
         Assert.True(local.Commit(s =>
@@ -58,6 +60,7 @@ public sealed class WindowsBackupTests : IDisposable
             s.Settings.ApiBaseUrl = "https://local.invalid";
             s.Settings.Model = "local";
             s.Settings.Palette = "sakura";
+            s.Settings.Language = "ja";
             s.Memos.Add(new Memo { Id = "me_before", Body = "原有", CreatedAt = 2, UpdatedAt = 3 });
         }).Ok);
         var before = File.ReadAllText(target);
@@ -76,6 +79,7 @@ public sealed class WindowsBackupTests : IDisposable
         Assert.False(saved.Settings.TimetableEnabled);
         Assert.Equal("system", saved.Settings.Theme);
         Assert.Equal("sakura", saved.Settings.Palette);
+        Assert.Equal("ja", saved.Settings.Language);
         Assert.True(undo!.Apply(out _).Ok);
         Assert.Equal(before, File.ReadAllText(target));
         Assert.Equal(SaveStatus.Conflict, undo.Apply(out _).Status);
