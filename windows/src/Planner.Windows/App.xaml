@@ -3,17 +3,28 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="Shell/MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="BgBrush" Color="#F6F6EF"/>
-        <SolidColorBrush x:Key="PanelBrush" Color="#FCFDF8"/>
-        <SolidColorBrush x:Key="InkBrush" Color="#153635"/>
-        <SolidColorBrush x:Key="Ink2Brush" Color="#3B5554"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#006B68"/>
-        <SolidColorBrush x:Key="StampBrush" Color="#B04031"/>
-        <SolidColorBrush x:Key="OkBrush" Color="#206545"/>
-        <SolidColorBrush x:Key="RuleBrush" Color="#C6D8D0"/>
+        <!-- ThemeResources loads the selected colors from the embedded palette before the first frame. -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
         <Style x:Key="Flat" TargetType="Button">
-            <Setter Property="Background" Value="#E4F2EC"/>
-            <Setter Property="Foreground" Value="#005F5E"/>
+            <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="MinHeight" Value="32"/>
@@ -25,7 +36,7 @@
                         <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="8"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
                             <Grid>
-                                <Border x:Name="Hover" Background="#14004F4B" CornerRadius="7" Visibility="Collapsed"/>
+                                <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="7" Visibility="Collapsed"/>
                                 <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                                     HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                             </Grid>
@@ -36,10 +47,10 @@
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Hover" Property="Visibility" Value="Visible"/>
-                                <Setter TargetName="Hover" Property="Background" Value="#33002C28"/>
+                                <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#C78115"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bg" Property="Opacity" Value="0.58"/>
@@ -51,18 +62,18 @@
         </Style>
         <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource Flat}">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#46625E"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="Padding" Value="8,5"/>
         </Style>
         <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Flat}">
-            <Setter Property="Background" Value="#006B68"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
             <Setter Property="Padding" Value="14,7"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <Style x:Key="Editor" TargetType="Window">
-            <Setter Property="Background" Value="#FCFDF8"/>
-            <Setter Property="Foreground" Value="#153635"/>
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
             <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="UseLayoutRounding" Value="True"/>

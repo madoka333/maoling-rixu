@@ -25,7 +25,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True"
                       AutomationProperties.Name="待导入的课程">
             <StackPanel>
-                <Border x:Name="HelpPanel" Padding="14" CornerRadius="10" Background="#EBF3ED">
+                <Border x:Name="HelpPanel" Padding="14" CornerRadius="10" Background="{DynamicResource QuietBrush}">
                     <StackPanel>
                         <TextBlock Text="CSV 示例" FontWeight="SemiBold"/>
                         <TextBlock Text="课程,星期,开始,结束,地点,周次&#x0a;读书会,周一,08:00,09:30,图书馆,1-16单" TextWrapping="Wrap" Margin="0,8" LineHeight="21"/>
@@ -35,16 +35,16 @@
                 <ItemsControl x:Name="PreviewRows">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="10" Padding="14,11" Margin="0,0,4,8" Background="White" BorderThickness="1" BorderBrush="#D8E3DA">
+                            <Border CornerRadius="10" Padding="14,11" Margin="0,0,4,8" Background="{DynamicResource PanelBrush}" BorderThickness="1" BorderBrush="{DynamicResource RuleBrush}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="74"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Line}" FontSize="12" Foreground="#516A64" Margin="0,2,8,0"/>
+                                    <TextBlock Text="{Binding Line}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,8,0"/>
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding When}" Foreground="{StaticResource AccentBrush}" Margin="0,4,0,0" LineHeight="20" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding When}" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" LineHeight="20" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Ink2Brush}" TextWrapping="Wrap" LineHeight="20"
                                                    Visibility="{Binding DetailVisibility}" Margin="0,3,0,0"/>
                                     </StackPanel>

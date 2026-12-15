@@ -399,6 +399,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void NotifySettings()
     {
+        NotifyAppearance();
         OnPropertyChanged(nameof(TimetableEnabled));
         OnPropertyChanged(nameof(TimetableStatus));
         OnPropertyChanged(nameof(TimetableAction));

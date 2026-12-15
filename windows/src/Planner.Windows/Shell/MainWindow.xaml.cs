@@ -1,3 +1,5 @@
+using Microsoft.Win32;
+using Planner.Windows.Common;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -28,8 +30,11 @@ public partial class MainWindow : Window
         var secrets = new DpapiSecretStore(Path.Combine(dataDir, "ai-key.bin"));
         var aiClient = new HttpAiClient(secrets);
         _viewModel = new MainViewModel(session, secrets, aiClient);
+        ApplyAppearance();
         _viewModel.PropertyChanged += (_, change) =>
         {
+            if (change.PropertyName is nameof(MainViewModel.SelectedPalette) or nameof(MainViewModel.SelectedTheme))
+                ApplyAppearance();
             if (change.PropertyName == nameof(MainViewModel.AiKey) && _viewModel.AiKey.Length == 0)
                 AiKeyBox.Clear();
         };
@@ -38,7 +43,32 @@ public partial class MainWindow : Window
         clock.Tick += (_, _) => _viewModel.RefreshClock();
         Activated += (_, _) => { _viewModel.RefreshClock(); clock.Start(); };
         Deactivated += (_, _) => clock.Stop();
-        Closed += (_, _) => { clock.Stop(); _viewModel.CancelAi(); aiClient.Dispose(); };
+        SourceInitialized += (_, _) => SystemEvents.UserPreferenceChanged += SystemAppearanceChanged;
+        Closed += (_, _) =>
+        {
+            SystemEvents.UserPreferenceChanged -= SystemAppearanceChanged;
+            clock.Stop();
+            _viewModel.CancelAi();
+            aiClient.Dispose();
+        };
+    }
+
+    private (string Palette, string Mode)? _applied;
+    private void ApplyAppearance(bool force = false)
+    {
+        if (_viewModel is null) return;
+        var selection = (_viewModel.SelectedPalette, _viewModel.SelectedTheme);
+        if (!force && _applied == selection) return;
+        ThemeResources.Apply(selection.SelectedPalette, selection.SelectedTheme);
+        _applied = selection;
+    }
+
+    private void SystemAppearanceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_viewModel?.SelectedTheme == "system") ApplyAppearance(force: true);
+        });
     }
 
     private void RunShortcut(object sender, KeyEventArgs e)

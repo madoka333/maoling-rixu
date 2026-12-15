@@ -5,4 +5,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../../shared/palettes.json" LogicalName="MaolingRixu.palettes.json" />
+  </ItemGroup>
 </Project>

@@ -36,6 +36,7 @@ public sealed class AppSettings
     public string ApiBaseUrl { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
     public string Theme { get; set; } = "system";
+    public string Palette { get; set; } = "sea";
     public bool TimetableEnabled { get; set; }
 }
 

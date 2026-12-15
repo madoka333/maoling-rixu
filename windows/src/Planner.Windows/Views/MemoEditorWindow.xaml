@@ -5,7 +5,7 @@
         FocusManager.FocusedElement="{Binding ElementName=BodyBox}"
         WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/maolingrixu.ico" Style="{StaticResource Editor}">
     <DockPanel Margin="20">
-        <TextBlock DockPanel.Dock="Top" x:Name="Heading" Text="新建备忘" FontSize="20" FontWeight="Bold" Foreground="#153635"/>
+        <TextBlock DockPanel.Dock="Top" x:Name="Heading" Text="新建备忘" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkBrush}"/>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <CheckBox DockPanel.Dock="Left" x:Name="PinnedBox" Content="置顶" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -13,7 +13,7 @@
                 <Button Content="保存" Style="{StaticResource Primary}" Width="88" Click="Save_Click" IsDefault="True" ToolTip="Ctrl+Enter"/>
             </StackPanel>
         </DockPanel>
-        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Margin="0,10,0,0" Foreground="#B04031" TextWrapping="Wrap" Visibility="Collapsed"/>
+        <TextBlock x:Name="ErrorText" DockPanel.Dock="Bottom" Margin="0,10,0,0" Foreground="{DynamicResource StampBrush}" TextWrapping="Wrap" Visibility="Collapsed"/>
         <TextBox x:Name="BodyBox" TextChanged="BodyChanged" AutomationProperties.Name="备忘内容" Margin="0,12,0,0" Padding="8,6" AcceptsReturn="True" TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" MaxLength="2000" FontSize="14"/>
     </DockPanel>
