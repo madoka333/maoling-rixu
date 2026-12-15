@@ -76,7 +76,7 @@ export function createDecisions(store, clock = Date.now) {
         }
         s.decisions.find(d => d.id === decisionId).appliedAt = now;
         undo = { before, after, decisionId, appliedAt: now };
-      });
+      }, { requirePersist: true });
       undo.after = undo.after.map(p => structuredClone(store.getState().plans.find(row => row.id === p.id)));
       const token = id('undo');
       undoTokens.set(token, undo);
@@ -100,7 +100,7 @@ export function createDecisions(store, clock = Date.now) {
           s.plans[s.plans.findIndex(row => row.id === p.id)] = p;
         }
         decision.appliedAt = null;
-      });
+      }, { requirePersist: true });
       undoTokens.delete(token);
     }
   };

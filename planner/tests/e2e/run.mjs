@@ -1353,6 +1353,44 @@ await test('ai: preview matches transmitted fields, memo permission expires afte
   }, { route: 'ai', width: 320 });
 });
 
+await test('ai: failed apply keeps the preview, failed undo can retry from either control', async () => {
+  const seed = buildSeed({ provider: true, apiBaseUrl: base + '/mock-conflict/v1' });
+  await withPage(seed, async page => {
+    await clickAction(page, 'generate-ai');
+    await page.locator('.dossier').waitFor();
+    const before = await state(page);
+    await clickAction(page, 'apply-preview');
+    await page.check('#allow-conflicts');
+    let resume = await rejectStateWrites(page);
+    await clickAction(page, 'confirm-apply');
+    assert.match(await page.locator('.sheet .form-error.show').innerText(), /无法保存/);
+    assert.equal(await page.isChecked('#allow-conflicts'), true);
+    assert.equal(await page.locator('[data-action="undo-decision"]').count(), 0);
+    assert.deepEqual(await state(page), before);
+    await resume();
+    await clickAction(page, 'confirm-apply');
+    await waitSheetGone(page);
+    const applied = await state(page);
+    assert.ok(applied.decisions[0].appliedAt);
+    assert.notDeepEqual(applied.plans, before.plans);
+
+    resume = await rejectStateWrites(page);
+    await page.locator('.toast-undo').click();
+    const retry = page.getByRole('button', { name: '重试撤回' });
+    assert.equal(await retry.isVisible(), true);
+    assert.deepEqual(await state(page), applied);
+    await clickAction(page, 'undo-decision');
+    assert.match(await page.locator('.toast').innerText(), /无法保存/);
+    assert.equal(await retry.isVisible(), true);
+    assert.deepEqual(await state(page), applied);
+    await resume();
+    await retry.click();
+    assert.equal(await page.locator('[data-action="undo-decision"]').count(), 0);
+    await page.reload();
+    assert.deepEqual(await state(page), before);
+  }, { route: 'ai' });
+});
+
 await test('ai: generate, apply, undo', async () => {
   const seed = buildSeed({ provider: true, apiBaseUrl: base + '/mock/v1' });
   await withPage(seed, async page => {
