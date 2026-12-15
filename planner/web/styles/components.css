@@ -624,8 +624,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 .toast {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   max-width: 100%;
   padding: 10px 14px;
   border: 1px solid var(--border-strong);
@@ -638,7 +639,10 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   pointer-events: auto;
   animation: toast-in 180ms ease both;
 }
+.toast > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.toast button { max-width: 100%; overflow-wrap: anywhere; }
 .toast .toast-undo {
+  margin-inline-start: auto;
   flex-shrink: 0;
   min-height: 30px;
   color: inherit;
