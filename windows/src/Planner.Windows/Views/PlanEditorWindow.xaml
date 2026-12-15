@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource 'Ui.计划'}" Width="520" Height="620" MinWidth="460" MinHeight="520"
         FocusManager.FocusedElement="{Binding ElementName=TitleBox}"
-        WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/maolingrixu.ico"
+        WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/kitten.png"
         Style="{StaticResource Editor}" ResizeMode="CanResize">
     <Window.Resources>
         <!-- The OS watermark uses the Windows display language, independent of this window. -->

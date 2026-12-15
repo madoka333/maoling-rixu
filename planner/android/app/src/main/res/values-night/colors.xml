@@ -1,5 +1,5 @@
 <resources>
-    <color name="ground">#121520</color>
+    <color name="ground">@color/ground_dark</color>
     <color name="accent">#87E1D3</color>
     <color name="ic_launcher_background">#01595D</color>
 </resources>

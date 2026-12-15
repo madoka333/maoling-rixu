@@ -17,7 +17,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="..\..\assets\kitten.png" Link="assets\kitten.png" />
-    <Resource Include="..\..\assets\maolingrixu.ico" Link="assets\maolingrixu.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Planner.Core\Planner.Core.csproj" />

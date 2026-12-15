@@ -65,12 +65,38 @@ try {
   }
   console.log('PASS palettes: 36 mode/width combinations, previews, keyboard, reload, drafts and failed saves');
 
+  // Test first paint in isolation. The main app must not be able to hide an
+  // incorrect system bar color by fixing it immediately after load.
+  const boot = await browser.newPage({ colorScheme: 'dark' });
+  await boot.route('**/app.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
+  const home = 'http://127.0.0.1:' + port + '/#/today';
+  await boot.goto(home);
+  for (const palette of palettes) {
+    for (const theme of ['light', 'system']) {
+      const tone = theme === 'system' ? 'dark' : theme;
+      await boot.evaluate(settings => localStorage.setItem('maolingrixu.state.v1', JSON.stringify({ settings })),
+        { palette: palette.id, theme, language: 'fr' });
+      await boot.reload();
+      assert.deepEqual(await boot.evaluate(() => {
+        const root = document.documentElement;
+        return [root.dataset.palette, root.dataset.theme, root.lang, document.querySelector('meta[name="theme-color"]').content,
+          getComputedStyle(root).getPropertyValue('--canvas').trim()];
+      }), [palette.id, tone, 'fr', palette[tone].canvas, palette[tone].canvas]);
+    }
+  }
+  await boot.evaluate(() => localStorage.setItem('maolingrixu.state.v1', '{'));
+  await boot.reload();
+  assert.equal(await boot.locator('html').getAttribute('data-palette'), 'sea');
+  assert.equal(await boot.locator('html').getAttribute('data-theme'), 'dark');
+  await boot.close();
+  console.log('PASS first paint: 12 palette and mode pairs, local language and invalid storage');
+
   const mobile = await browser.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true, timezoneId: 'UTC' });
   await mobile.clock.setFixedTime(new Date('2026-01-20T09:00:00Z'));
   const seed = buildSeed({ theme: 'dark' });
   seed.plans = [{ ...seed.plans[0], date: '2026-01-20', start: '09:30' }];
   await mobile.addInitScript(state => localStorage.setItem('maolingrixu.state.v1', JSON.stringify(state)), seed);
-  await mobile.goto('http://127.0.0.1:' + port + '/#/today');
+  await mobile.goto(home);
   for (const [route, selector] of [['today', '.tl-check'], ['plans', '.plan-check']]) {
     await mobile.evaluate(page => { location.hash = '#/' + page; }, route);
     const check = mobile.locator(selector).first();
