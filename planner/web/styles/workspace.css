@@ -24,8 +24,8 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
   .side-rail {
     display: flex; position: fixed; left: 18px; top: 50%; z-index: 35; width: 88px; padding: 12px 9px;
     transform: translateY(-50%); flex-direction: column; align-items: center; gap: 12px;
-    border: 1px solid var(--panel-edge); border-radius: 24px; background: color-mix(in srgb, var(--surface) 98%, transparent);
-    box-shadow: var(--shadow); backdrop-filter: blur(24px) saturate(1.18);
+    border: 1px solid var(--panel-edge); border-radius: 24px; background: var(--paper);
+    box-shadow: var(--shadow);
   }
   .rail-brand { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--text-primary); }
   .rail-word { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; color: var(--text-muted); }
@@ -33,7 +33,7 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
   .rail-meta b { color: var(--text-secondary); font-size: 11px; font-weight: 500; }
   .rail-nav { display: flex; width: 100%; flex-direction: column; gap: 3px; }
   .rail-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 54px; border-radius: 12px; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; }
-  .rail-link:hover, .rail-link.active { background: var(--surface-2); color: var(--action-color); }
+  .rail-link:hover, .rail-link.active { background: var(--action-faint); color: var(--action-color); }
   .rail-link.active { box-shadow: inset 0 0 0 1px var(--panel-edge); }
   .rail-capture { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 58px; border-radius: 14px; background: var(--action-color); color: var(--on-action); font-family: var(--font-mono); font-size: 11px; }
   .rail-foot { display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 8px; border-top: 1px solid var(--border-normal); width: 100%; }
@@ -47,13 +47,12 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 .bottom-nav {
   position: fixed; z-index: 40; left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom));
   display: flex; justify-content: center; padding: 4px; border: 1px solid var(--panel-edge); border-radius: 24px;
-  background: color-mix(in srgb, var(--surface) 82%, transparent); box-shadow: var(--shadow);
-  backdrop-filter: blur(24px) saturate(1.2);
+  background: var(--paper); box-shadow: 0 3px 18px #17264612;
 }
 .bottom-nav-inner { width: 100%; max-width: 560px; min-height: 60px; }
 .nav-item { flex: 1; gap: 3px; color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; border-radius: 18px; }
 .nav-item::before { display: none; }
-.nav-item.active { color: var(--action-color); background: var(--surface-2); }
+.nav-item.active { color: var(--action-color); background: var(--action-faint); }
 .nav-icon { height: 23px; }
 .nav-action-btn { width: 42px; height: 42px; border-radius: 50%; background: var(--action-color); color: var(--on-action); box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--action-color) 80%, transparent); }
 
@@ -159,7 +158,7 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 .tl-row { display: flex; gap: 10px; min-height: 54px; }
 .tl-time { width: 54px; padding-top: 11px; color: var(--text-secondary); font-family: var(--font-mono); font-size: 10.5px; }
 .tl-rail { position: relative; width: 14px; flex: 0 0 14px; }
-.tl-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 1px; background: var(--border-normal); }
+.tl-rail::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border-normal); }
 .tl-dot { position: relative; z-index: 1; display: block; width: 8px; height: 8px; margin-top: 15px; border: 1px solid var(--text-muted); border-radius: 50%; background: var(--surface-solid); }
 .tl-main { min-width: 0; flex: 1; padding: 10px 0 12px; border-bottom: 1px solid var(--border-normal); }
 .tl-row:last-child .tl-main { border-bottom: 0; }
@@ -168,14 +167,32 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 .tl-title:hover { color: var(--action-color); }
 .tl-row.done .tl-title { color: var(--text-muted); text-decoration: line-through; }
 .tl-meta { margin-top: 2px; color: var(--text-muted); font-size: 10px; }
-.tl-check { width: 38px; height: 38px; display: grid; place-items: center; flex-shrink: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface-2); color: transparent; }
-.tl-check:hover { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
-.tl-check.done { color: var(--surface); background: var(--ok); border-color: var(--ok); }
+/* Keep the whole 48px target interactive, with a quiet 22px marker. */
+.tl-check, .plan-check, .plan-check-spacer {
+  width: 48px; height: 48px; flex: 0 0 48px; align-self: center;
+}
+.tl-check, .plan-check {
+  display: grid; place-items: center; border-radius: 50%; color: transparent;
+}
+:is(.tl-check, .plan-check)::before, :is(.tl-check, .plan-check) svg { grid-area: 1 / 1; }
+:is(.tl-check, .plan-check) svg { z-index: 1; }
+:is(.tl-check, .plan-check)::before {
+  content: ""; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+}
+:is(.tl-check, .plan-check):hover { color: var(--ok); }
+:is(.tl-check, .plan-check):hover::before { background: var(--ok-soft); border-color: var(--ok); }
+:is(.tl-check, .plan-check).done { color: var(--paper); }
+:is(.tl-check, .plan-check).done::before { background: var(--ok); border-color: var(--ok); }
+@media (forced-colors: active) {
+  :is(.tl-check, .plan-check):not(.done) svg { visibility: hidden; }
+  :is(.tl-check, .plan-check).done::before { border-color: Highlight; }
+}
 .tl-row.active .tl-dot { border-color: var(--stamp); background: var(--stamp); box-shadow: 0 0 0 4px var(--stamp-soft); }
 .tl-row.active .tl-time { color: var(--stamp); }
 .now-row { display: flex; align-items: center; gap: 7px; padding: 5px 0; }
 .now-row .line { flex: 1; height: 1px; background: var(--stamp); opacity: 0.35; }
-.now-row .label { color: var(--stamp); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; }
+.now-row .label { color: var(--stamp); font-family: var(--font-mono); font-size: 11px; letter-spacing: normal; }
 .tl-empty { padding: 10px 2px 4px; }
 .tl-empty p { margin-top: 4px; color: var(--text-secondary); font-size: 12px; line-height: 1.65; }
 /* Plans */
@@ -209,10 +226,6 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 .plan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; color: var(--text-muted); font-size: 10px; }
 .plan-note-preview { margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
 .plan-note { margin-top: 4px; color: var(--text-muted); font-size: 11px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.plan-check { width: 40px; height: 40px; align-self: center; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface-2); color: transparent; }
-.plan-check:hover { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
-.plan-check.done { color: var(--surface); background: var(--ok); border-color: var(--ok); }
-.plan-check-spacer { width: 40px; height: 40px; flex-shrink: 0; }
 .plan-time-none { color: var(--text-muted); font-family: var(--font-mono); font-size: 11px; text-align: right; }
 .plan-time-none span { color: var(--text-muted); font-size: 11px; }
 .unscheduled-strip { margin-top: 10px; }
@@ -368,30 +381,8 @@ main { width: min(100%, 1180px); margin: 0 auto; padding: 16px 20px 116px; }
 .divider { background: var(--border-normal); }
 
 /* Motion */
-/* 抽屉打开时冻结主页面仅剩的几层实时玻璃：被遮罩盖住，模糊结果不可见却每帧都要采样。
-   只点名这几层，不用 #app * 通配——那会让开关抽屉的那一帧对整页每个元素重算样式。
-   这里刻意只用 backdrop-filter，不使用 animation:none —— 一次性入场动画早已结束，
-   用 animation:none 再撤销会让关闭抽屉时整页卡片重播入场。 */
-body.sheet-open :is(.topbar, .bottom-nav, .side-rail) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-
-/* On touch screens these fixed surfaces sample the scrolling page every frame.
-   Use the same palette without a live blur pass on mobile WebViews. */
-@media (hover: none) and (pointer: coarse) {
-  .topbar, .bottom-nav {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .topbar, .bottom-nav { background: var(--bg); }
-}
-
-.page-enter { animation: page-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.plan-group, .memo-card { animation: card-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.plan-group:nth-child(2), .memo-card:nth-child(2) { animation-delay: 45ms; }
-.plan-group:nth-child(3), .memo-card:nth-child(3) { animation-delay: 90ms; }
-.plan-group:nth-child(4), .memo-card:nth-child(4) { animation-delay: 135ms; }
-.plan-group:nth-child(5), .memo-card:nth-child(5) { animation-delay: 180ms; }
-@keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes page-in { from { opacity: 0; transform: translateY(9px) scale(0.993); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.page-enter { animation: page-in 160ms ease-out backwards; }
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
 .next-card, .course-strip, .ai-strip, .plan-group, .memo-card, .settings-block, .pinned-memo { transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease; }
 /* 触屏点击后 :hover 会粘住，卡片带着大阴影停在上浮状态并触发重绘；只给真正有指针悬停的设备。 */
 @media (hover: hover) {
@@ -400,9 +391,11 @@ body.sheet-open :is(.topbar, .bottom-nav, .side-rail) { backdrop-filter: none !i
 .stamp { animation: stamp-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes stamp-in { from { opacity: 0; transform: rotate(-10deg) scale(1.18); } to { opacity: 0.9; transform: rotate(-5deg) scale(1); } }
 /* render() 只在切换页面时去掉 .no-enter：勾选、保存、每分钟刷新重建的 DOM 不再整页重播入场。 */
-#app.no-enter :is(.page-enter, .plan-group, .memo-card, .stamp, .plan-check.done) { animation: none !important; }
+#app.no-enter :is(.page-enter, .stamp) { animation: none !important; }
 @media (prefers-reduced-motion: no-preference) {
-  #app.no-enter main :is(.plan-check, .tl-check).done.just-done { animation: check-pop 220ms cubic-bezier(0.3, 0.7, 0.3, 1) !important; }
+  /* Animate the mark, never the clickable area. */
+  :is(.plan-check, .tl-check).done.just-done::before,
+  :is(.plan-check, .tl-check).done.just-done svg { animation: check-pop 180ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .sheet, .sheet-layer > .sheet, .stamp, .now-pulse::before, .plan-group, .memo-card { animation: none !important; }
@@ -634,7 +627,6 @@ main[data-route="plans"] .plan-group {
   backdrop-filter: none;
   overflow: visible;
   transform: none;
-  animation: content-in 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 main[data-route="plans"] .plan-group:first-child {
   border-top: 0;
@@ -769,32 +761,6 @@ main[data-route="plans"] .plan-note-preview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-main[data-route="plans"] .plan-check {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  align-self: center;
-  border: 1px solid var(--border-strong);
-  background: transparent;
-  color: color-mix(in srgb, var(--text-muted) 55%, transparent);
-  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
-}
-main[data-route="plans"] .plan-check:hover {
-  border-color: var(--ok);
-  background: var(--ok-soft);
-  color: var(--ok);
-}
-main[data-route="plans"] .plan-check.done {
-  border-color: var(--ok);
-  background: var(--ok);
-  color: var(--surface-solid);
-  animation: check-pop 220ms cubic-bezier(0.3, 0.7, 0.3, 1);
-}
-main[data-route="plans"] .plan-check-spacer {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-}
 main[data-route="plans"] .plan-time-none {
   color: var(--text-muted);
   font-size: 10px;
@@ -900,7 +866,6 @@ main[data-route="memos"] .memo-card {
   backdrop-filter: none;
   overflow: visible;
   text-align: left;
-  animation: content-in 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   transition: background-color 160ms ease;
 }
 main[data-route="memos"] .memo-card:last-child {
@@ -1029,39 +994,11 @@ main[data-route="memos"] .empty .btn {
   margin-top: 14px;
 }
 
-/* Motion: the chapter and its rows arrive once, briefly, in reading order. */
-@keyframes content-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 @keyframes check-pop {
-  from { opacity: .5; transform: translateY(3px) scale(.94); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: .55; transform: scale(.86); }
+  to { opacity: 1; transform: scale(1); }
 }
-main[data-route="plans"] .page-enter,
-main[data-route="memos"] .page-enter {
-  animation-duration: 340ms;
-  animation-fill-mode: backwards;
-}
-main[data-route="plans"] .plan-group:nth-child(2) { animation-delay: 36ms; }
-main[data-route="plans"] .plan-group:nth-child(3) { animation-delay: 72ms; }
-main[data-route="plans"] .plan-group:nth-child(4) { animation-delay: 108ms; }
-main[data-route="plans"] .plan-group:nth-child(5) { animation-delay: 144ms; }
-main[data-route="memos"] .memo-card:nth-child(2) { animation-delay: 28ms; }
-main[data-route="memos"] .memo-card:nth-child(3) { animation-delay: 56ms; }
-main[data-route="memos"] .memo-card:nth-child(4) { animation-delay: 84ms; }
-main[data-route="memos"] .memo-card:nth-child(5) { animation-delay: 112ms; }
-
 @media (prefers-reduced-motion: reduce) {
-  main[data-route="plans"] .page-enter,
-  main[data-route="memos"] .page-enter,
-  main[data-route="plans"] .plan-group,
-  main[data-route="memos"] .memo-card {
-    animation: none !important;
-  }
-  main[data-route="plans"] .plan-check.done {
-    animation: none !important;
-  }
   main[data-route="plans"] .plan-row,
   main[data-route="plans"] .plan-title,
   main[data-route="plans"] .plan-check,

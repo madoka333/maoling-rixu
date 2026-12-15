@@ -60,7 +60,8 @@ main[data-route="today"] .home-page {
 .home-page .tl-title { font-size: 16px; }
 .home-page .tl-meta, .home-page .tl-time { font-size: 13px; }
 .home-page .tl-title-row { align-items: center; }
-.home-page .tl-check { height: 44px; width: 44px; flex: 0 0 44px; margin-block: -4px; }
+.home-page .tl-check { margin-block: -6px; }
+.home-page .tl-meta { align-items: center; }
 .home-page .tl-main { padding: 9px 0 12px; }
 .home-page .tl-time { padding-top: 16px; }
 .home-page .tl-row { gap: 7px; }
@@ -112,8 +113,12 @@ main[data-route="today"] .home-page {
   .home-clock .now-clock { font-size: 26px; }
 }
 
-.home-settings { display: grid; place-items: center; width: 42px; height: 42px; color: var(--text-secondary); }
-.topbar-right .btn { min-height: 42px; font-size: 13px; }
+.home-settings { display: grid; place-items: center; width: 44px; height: 44px; color: var(--text-secondary); }
+.topbar-right .btn {
+  min-height: 44px; font-size: 13px; font-weight: 600;
+  color: var(--action-color); border-color: transparent; background: transparent;
+}
+.topbar-right .btn:hover { background: var(--action-faint); }
 .rail-foot .rail-settings { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; width: 100%; white-space: nowrap; padding: 0; }
 @media (max-width: 360px) { .home-page .panel-head .sub { font-size: 11px; } }
 

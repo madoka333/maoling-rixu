@@ -160,10 +160,6 @@
 .tl-title:hover { color: var(--action-color); }
 .tl-row.done .tl-title { color: var(--text-muted); text-decoration: line-through; }
 .tl-meta { margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--text-muted); font-size: 10.5px; }
-.tl-check { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border: 1px solid var(--text-muted); border-radius: 50%; background: var(--surface); color: transparent; margin: -5px -5px 0 0; }
-.tl-check.done { background: var(--ok); border-color: var(--ok); color: var(--surface); }
-.tl-check:hover { color: var(--ok); background: var(--ok-soft); }
-.tl-check.done:hover { color: var(--surface); background: var(--ok); }
 .now-row {
   display: flex;
   align-items: center;
@@ -244,19 +240,6 @@
 .plan-row.done .plan-title { color: var(--text-muted); text-decoration: line-through; }
 .plan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 3px; color: var(--text-muted); font-size: 10.5px; }
 .plan-note-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30ch; }
-.plan-check {
-  width: 40px;
-  height: 40px;
-  align-self: center;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--text-muted);
-  border-radius: 50%;
-  color: transparent;
-  background: var(--surface);
-}
-.plan-check-spacer { width: 40px; height: 40px; flex-shrink: 0; }
 .plan-time-none { font-family: var(--font-mono); font-size: 10.5px; line-height: 1.5; color: var(--text-muted); text-align: right; white-space: nowrap; }
 .plan-time-none span { display: block; font-size: 9px; color: var(--text-muted); }
 .unscheduled-strip { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; padding: 0 12px; border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--text-secondary); font-size: 12px; }
@@ -264,8 +247,6 @@
 .unscheduled-strip span:last-child { margin-left: auto; color: var(--action-color); display: inline-flex; align-items: center; gap: 2px; }
 .plan-group.longterm .plan-time { color: var(--action-color); }
 .repeat-chip { min-height: 18px; padding: 0 5px; font-family: var(--font-mono); font-size: 9.5px; }
-.plan-check:hover { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
-.plan-check.done { background: var(--ok); border-color: var(--ok); color: var(--surface); }
 .plan-group.overdue .plan-time { color: var(--crit); }
 .plan-group.overdue .plan-title { color: var(--text-primary); }
 .plan-note { margin-top: 5px; font-size: 11.5px; color: var(--text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
