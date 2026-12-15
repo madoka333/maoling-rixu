@@ -9,7 +9,7 @@
     <LangVersion>12</LangVersion>
     <AssemblyName>MaolingRixu</AssemblyName>
     <Product>猫铃日序</Product>
-    <Version>2.2.1</Version>
+    <Version>2.2.2</Version>
     <Authors>madoka333</Authors>
     <Description>本地优先的计划与备忘</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
