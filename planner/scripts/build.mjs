@@ -1,5 +1,5 @@
 import { pack } from '../web/src/i18n/pack.js';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,13 +34,23 @@ for (const name of ['app.js', 'app.css', 'index.html', 'theme-init.js', 'favicon
   fs.rmSync(path.join(dist, name), { force: true });
 }
 
+// Styles own the full color table. Scripts only need names, IDs and system bar colors.
+const paletteFile = path.join(root, '../shared/palettes.json');
+const palettes = JSON.parse(fs.readFileSync(paletteFile, 'utf8'));
+const manifest = palettes.map(({ id, name, light, dark }) => ({
+  id, name, light: { canvas: light.canvas }, dark: { canvas: dark.canvas }
+}));
+
 const result = await build({
-  entryPoints: [path.join(web, 'src', 'main.js')],
+  entryPoints: { app: path.join(web, 'src', 'main.js'), 'theme-init': path.join(web, 'theme-init.js') },
   bundle: true,
   charset: 'utf8',
   plugins: [{
-    name: 'local-languages',
+    name: 'compact-resources',
     setup(builder) {
+      builder.onLoad({ filter: /[\\/]palettes\.json$/ }, ({ path: file }) => {
+        if (file === paletteFile) return { contents: JSON.stringify(manifest), loader: 'json', watchFiles: [file] };
+      });
       builder.onLoad({ filter: /[\\/]i18n[\\/]catalog\.js$/ }, ({ path: file }) => {
         const input = path.join(path.dirname(file), 'messages.json');
         const columns = pack(JSON.parse(fs.readFileSync(input, 'utf8')));
@@ -55,7 +65,7 @@ const result = await build({
   minify: !debug,
   sourcemap: debug ? 'inline' : false,
   legalComments: 'none',
-  outfile: path.join(dist, 'app.js'),
+  outdir: dist,
   logLevel: 'warning'
 });
 
@@ -63,8 +73,6 @@ let css = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'workspace
   .map(name => fs.readFileSync(path.join(web, 'styles', name), 'utf8'))
   .join('\n');
 
-// Keep the initial paint and desktop resources in sync with the same color table.
-const palettes = JSON.parse(fs.readFileSync(path.join(root, '../shared/palettes.json'), 'utf8'));
 const declarations = colors => Object.entries(colors).map(([key, value]) => '--' + key + ':' + value).join(';');
 for (const [index, { id, light, dark }] of palettes.entries()) {
   const selector = index === 0 ? ':root' : ':root[data-palette="' + id + '"]';
@@ -87,9 +95,14 @@ css = css.replace(/url\("\.\.\/assets\/fonts\/([^"\\)]+)"\)/g, (match, name) => 
   }
   return 'url(data:font/woff2;base64,' + fontData[name] + ')';
 });
+if (!debug) {
+  const styles = await transform(css, {
+    loader: 'css', minify: true, target: 'chrome90', charset: 'utf8', legalComments: 'none', logLevel: 'warning'
+  });
+  css = styles.code;
+}
 fs.writeFileSync(path.join(dist, 'app.css'), css, 'utf8');
 copy(path.join(web, 'index.html'), path.join(dist, 'index.html'));
-copy(path.join(web, 'theme-init.js'), path.join(dist, 'theme-init.js'));
 copy(path.join(web, 'favicon.png'), path.join(dist, 'favicon.png'));
 
 // Keep the Android asset directory exactly in sync with the web build.

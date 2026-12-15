@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource 'Ui.课程'}" Width="520" Height="560" MinWidth="460" MinHeight="500"
         FocusManager.FocusedElement="{Binding ElementName=TitleBox}"
-        WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/maolingrixu.ico" Style="{StaticResource Editor}">
+        WindowStartupLocation="CenterOwner" Icon="/MaolingRixu;component/assets/kitten.png" Style="{StaticResource Editor}">
     <DockPanel Margin="20">
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" Text="{DynamicResource 'Ui.新建课程'}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap"/>
         <Border DockPanel.Dock="Bottom" Margin="0,14,0,0">

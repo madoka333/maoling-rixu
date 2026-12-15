@@ -1,25 +1,22 @@
 /* Runs before the stylesheet so there is no light flash on a dark device. */
-(function () {
-  var mode = 'system', palette = 'sea';
-  try {
-    var raw = localStorage.getItem('maolingrixu.state.v1');
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (parsed && parsed.settings && ['zh-CN', 'en', 'ja', 'de', 'fr'].indexOf(parsed.settings.language) >= 0) {
-        document.documentElement.lang = parsed.settings.language;
-      }
-      if (parsed && parsed.settings && ['system', 'light', 'dark'].indexOf(parsed.settings.theme) >= 0) {
-        mode = parsed.settings.theme;
-        if (typeof parsed.settings.palette === 'string' && /^[a-z]{1,12}$/.test(parsed.settings.palette)) {
-          palette = parsed.settings.palette;
-        }
-      }
+import { paletteFor } from './src/domain/palettes.js';
+
+let mode = 'system', palette = 'sea';
+try {
+  const raw = localStorage.getItem('maolingrixu.state.v1');
+  const settings = raw && JSON.parse(raw)?.settings;
+  if (settings) {
+    if (['zh-CN', 'en', 'ja', 'de', 'fr'].includes(settings.language)) {
+      document.documentElement.lang = settings.language;
     }
-  } catch (e) { /* private mode / unreadable storage: keep system */ }
-  var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.palette = palette;
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  var meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#121520' : '#f5faf9');
-})();
+    if (['system', 'light', 'dark'].includes(settings.theme)) mode = settings.theme;
+    palette = settings.palette;
+  }
+} catch (e) { /* private mode / unreadable storage: keep system */ }
+const dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+const choice = paletteFor(palette);
+document.documentElement.dataset.palette = choice.id;
+document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+const meta = document.querySelector('meta[name="theme-color"]');
+if (meta) meta.setAttribute('content', (dark ? choice.dark : choice.light).canvas);

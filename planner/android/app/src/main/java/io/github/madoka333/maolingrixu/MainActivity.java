@@ -3,7 +3,6 @@ package io.github.madoka333.maolingrixu;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -37,7 +36,7 @@ public final class MainActivity extends Activity {
         setSystemBars();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor(isNight() ? "#121520" : "#F5FAF9"));
+        webView.setBackgroundColor(getColor(R.color.ground));
         configureWebView(webView);
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -262,7 +261,7 @@ public final class MainActivity extends Activity {
     }
 
     private void setSystemBars() {
-        int ground = Color.parseColor(isNight() ? "#121520" : "#F5FAF9");
+        int ground = getColor(R.color.ground);
         getWindow().setStatusBarColor(ground);
         getWindow().setNavigationBarColor(ground);
         View decor = getWindow().getDecorView();
