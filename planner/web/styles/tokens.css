@@ -51,7 +51,8 @@
   --font-sans: "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, monospace;
   --bar-h: 62px;
-  --nav-h: 72px;
+  --nav-h: 70px;
+  --nav-gap: max(10px, env(safe-area-inset-bottom, 0px));
 }
 
 :root[data-theme="dark"] {

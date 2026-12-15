@@ -498,15 +498,20 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   inset: auto 0 0 0;
   display: flex;
   justify-content: center;
-  padding-bottom: max(env(safe-area-inset-bottom), 0px);
-  border-top: 1px solid var(--border-normal);
-  background: var(--paper);
+  /* Keep the gesture inset opaque and noninteractive while the list scrolls. */
+  padding: 0 12px var(--nav-gap);
+  background: linear-gradient(transparent, var(--canvas) 24px);
 }
 .bottom-nav-inner {
-  width: min(100%, 720px);
-  min-height: var(--nav-h);
   display: flex;
   align-items: stretch;
+  width: min(100%, 570px);
+  min-height: var(--nav-h);
+  padding: 4px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 24px;
+  background: var(--paper);
+  box-shadow: 0 3px 18px #17264612;
 }
 .nav-item {
   position: relative;
@@ -610,7 +615,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   position: fixed;
   z-index: 100;
   left: 50%;
-  bottom: calc(var(--nav-h) + max(env(safe-area-inset-bottom), 0px) + 18px);
+  bottom: calc(var(--nav-h) + var(--nav-gap) + 20px);
   transform: translateX(-50%);
   display: flex;
   justify-content: center;
