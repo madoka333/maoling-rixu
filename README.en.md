@@ -16,11 +16,11 @@ Select **设置 → 外观 → 界面语言** and choose **English**. On Windows
 
 [Latest release](https://github.com/madoka333/maoling-rixu/releases/latest) · [All versions](https://github.com/madoka333/maoling-rixu/releases)
 
-- Android 8 or later — install the signed APK (about 544 KiB in v2.2.1).
+- Android 8 or later — install the signed APK (about 544 KiB in v2.2.2).
 - Windows x64 — choose the Lite ZIP with [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0) installed. The standalone ZIP includes the runtime. Both editions use the same data folder. Extract the entire archive, then run `MaolingRixu.exe`.
 - Export a backup first. Verify your file against `SHA256SUMS.txt`. The Windows executable does not have an Authenticode signature.
 
-The v2.2.1 Lite download is about 616 KiB. Choose a light, dark or system theme in Settings. The six previews show the gradient on your next plan and the color of the action button. Restoring a backup keeps this device’s appearance preferences. [Preview dark mode](docs/art/windows-night.png)
+The v2.2.2 Lite download is about 616 KiB. Choose a light, dark or system theme in Settings. The six previews show the gradient on your next plan and the color of the action button. Restoring a backup keeps this device’s appearance preferences. [Preview dark mode](docs/art/windows-night.png)
 
 ## Local preview and tests
 

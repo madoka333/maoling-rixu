@@ -15,7 +15,7 @@
 在仓库根目录用 PowerShell 7 运行以下命令。版本和目录应对应实际产物。
 
 ```powershell
-./tools/Verify-Release.ps1 -Directory ./release-output -Version 2.2.1
+./tools/Verify-Release.ps1 -Directory ./release-output -Version 2.2.2
 ```
 
 脚本检查目录名单、三个包的 SHA-256、必要文件、重复路径、链接和常见的本地数据文件。APK 与 Windows 轻量 ZIP 的下载体积目标均低于 1 MiB。独立版包含 .NET 桌面运行时，单独记录体积。脚本只读取文件，不上传内容。它不验证证书，也无法发现所有文件内部的密钥或个人信息。
