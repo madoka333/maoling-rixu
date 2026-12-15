@@ -21,6 +21,18 @@ public sealed class AppearanceTests
         }
     }
 
+    [Fact]
+    public void EachAppearanceDefinesItsOwnCardAndAccent()
+    {
+        foreach (var palette in Appearance.Palettes)
+        {
+            foreach (var key in new[] { "hero-start", "hero-end", "action-color", "action-faint" })
+                Assert.NotEqual(palette.Light[key], palette.Dark[key]);
+            foreach (var colors in new[] { palette.Light, palette.Dark })
+                Assert.NotEqual(colors["hero-start"], colors["hero-end"]);
+        }
+    }
+
     [Theory]
     [InlineData("system", true, true)]
     [InlineData("system", false, false)]

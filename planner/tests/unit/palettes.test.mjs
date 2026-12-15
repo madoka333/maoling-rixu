@@ -10,9 +10,15 @@ function luminance(hex) {
   return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722;
 }
 
-function readable(a, b) {
+function readable(a, b, minimum = 4.5) {
   const [lo, hi] = [a, b].map(luminance).sort((x, y) => x - y);
-  assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, a + ' on ' + b);
+  assert.ok((hi + 0.05) / (lo + 0.05) >= minimum, a + ' on ' + b);
+}
+
+function gradientSamples(from, to) {
+  const [start, end] = [from, to].map(hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16)));
+  return Array.from({ length: 101 }, (_, step) => '#' + start.map((channel, i) =>
+    Math.round(channel + (end[i] - channel) * step / 100).toString(16).padStart(2, '0')).join(''));
 }
 
 test('all palettes keep text, actions and timeline highlights readable', () => {
@@ -21,16 +27,15 @@ test('all palettes keep text, actions and timeline highlights readable', () => {
     assert.match(palette.id, /^[a-z]{1,12}$/);
     for (const mode of ['light', 'dark']) {
       const values = palette[mode];
+      const gradient = gradientSamples(values['hero-start'], values['hero-end']);
       for (const ink of ['text-primary', 'text-secondary', 'text-muted', 'action-color']) {
         for (const ground of ['paper', 'canvas', 'surface-2', 'surface-3', 'action-faint']) {
           readable(values[ink], values[ground]);
         }
+        for (const color of gradient) readable(values[ink], color);
       }
+      readable(values['border-strong'], values.paper, 3);
       readable(values['action-color'], mode === 'dark' ? values.canvas : '#ffffff');
-    }
-    for (const end of ['hero-start', 'hero-end']) {
-      readable(palette[end], palette.highlight);
-      readable(palette[end], '#f5f8ff');
     }
   }
 });

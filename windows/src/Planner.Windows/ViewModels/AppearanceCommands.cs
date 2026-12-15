@@ -18,8 +18,8 @@ public sealed class PaletteOption(string id, string label, Brush deep, Brush pal
 public sealed partial class MainViewModel
 {
     public IReadOnlyList<PaletteOption> Palettes { get; } = Appearance.Palettes.Select(p =>
-        new PaletteOption(p.Id, p.Name, ThemeResources.Brush(p.Start),
-            ThemeResources.Brush(p.Light["action-faint"]), ThemeResources.Brush(p.Highlight))).ToArray();
+        new PaletteOption(p.Id, p.Name, ThemeResources.Brush(p.Light["action-color"]),
+            ThemeResources.Brush(p.Light["hero-start"]), ThemeResources.Brush(p.Light["hero-end"]))).ToArray();
 
     public string SelectedPalette
     {

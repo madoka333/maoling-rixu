@@ -119,10 +119,11 @@
                     <Setter TargetName="PlanName" Property="TextDecorations" Value="Strikethrough"/>
                     <Setter TargetName="PlanName" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
                     <Setter TargetName="Marker" Property="Fill" Value="{DynamicResource OkBrush}"/>
+                    <Setter TargetName="Marker" Property="Stroke" Value="{DynamicResource OkBrush}"/>
                     <Setter TargetName="Row" Property="Background" Value="{DynamicResource QuietBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Active}" Value="True">
-                    <Setter TargetName="Marker" Property="Fill" Value="#F7C14B"/>
+                    <Setter TargetName="Marker" Property="Fill" Value="{DynamicResource AccentBrush}"/>
                     <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                     <Setter TargetName="Row" Property="Background" Value="{DynamicResource QuietBrush}"/>
                 </DataTrigger>
@@ -248,13 +249,13 @@
                     </StackPanel>
                 </Grid>
             </Border>
-            <Border DockPanel.Dock="Bottom" Background="{DynamicResource HeroInkBrush}" Padding="20,8" Visibility="{Binding HasNotice, Converter={StaticResource Vis}}">
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource NoticeBrush}" Padding="20,8" Visibility="{Binding HasNotice, Converter={StaticResource Vis}}">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Foreground="White" Content="{DynamicResource 'Ui.关闭'}"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Foreground="{DynamicResource OnNoticeBrush}" Content="{DynamicResource 'Ui.关闭'}"
                             Command="{Binding DismissNoticeCommand}"/>
                     <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Content="{DynamicResource 'Ui.撤回'}" Command="{Binding UndoCommand}"
                             Margin="0,0,6,0" Visibility="{Binding HasUndo, Converter={StaticResource Vis}}"/>
-                    <TextBlock Text="{Binding UndoLabel}" Foreground="White" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding UndoLabel}" Foreground="{DynamicResource OnNoticeBrush}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding UndoLabel}" Margin="0,0,12,0"/>
                 </DockPanel>
             </Border>
@@ -273,7 +274,7 @@
                         </DockPanel>
                         <Border CornerRadius="16" Padding="22,18" Margin="0,0,0,4" Background="{DynamicResource HeroBrush}">
                             <DockPanel>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Background="{DynamicResource HighlightBrush}" Foreground="{DynamicResource HeroInkBrush}"
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Primary}"
                                         Margin="14,0,0,0" VerticalAlignment="Center" Command="{Binding TogglePlanCommand}"
                                         CommandParameter="{Binding NextPlan}" Visibility="{Binding HasNext, Converter={StaticResource Vis}}">
                                     <StackPanel Orientation="Horizontal">
@@ -282,10 +283,10 @@
                                     </StackPanel>
                                 </Button>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding NextLabel}" Foreground="{DynamicResource HighlightBrush}" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding NextTitle}" Foreground="White" Margin="0,6,0,6" FontSize="22" FontWeight="Bold"
+                                    <TextBlock Text="{Binding NextLabel}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding NextTitle}" Foreground="{DynamicResource InkBrush}" Margin="0,6,0,6" FontSize="22" FontWeight="Bold"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding NextTitle}"/>
-                                    <TextBlock Text="{Binding NextDetail}" Foreground="{DynamicResource HeroDetailBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding NextDetail}" Foreground="{DynamicResource Ink2Brush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>

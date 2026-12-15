@@ -640,7 +640,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .toast .toast-undo {
   flex-shrink: 0;
   min-height: 30px;
-  color: var(--highlight);
+  color: inherit;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;

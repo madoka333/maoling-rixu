@@ -49,13 +49,12 @@ internal static class ThemeResources
         Set("Rule", colors["border-normal"]);
         Set("Border", colors["border-strong"]);
         Set("Stamp", dark ? "#ffa096" : "#9d3029");
-        Set("Ok", dark ? "#a0e3ac" : "#206545");
-        Set("Highlight", palette.Highlight);
-        Set("HeroInk", palette.Start);
-        Set("HeroDetail", "#f5f8ff");
+        Set("Ok", dark ? "#86d8bc" : "#21715e");
+        Set("Notice", dark ? colors["surface-3"] : colors["text-primary"]);
+        Set("OnNotice", dark ? colors["text-primary"] : colors["paper"]);
         Set("Hover", dark ? "#12ffffff" : "#0d000000");
         Set("Pressed", dark ? "#1affffff" : "#18000000");
-        var hero = new LinearGradientBrush(Brush(palette.Start).Color, Brush(palette.End).Color, 25);
+        var hero = new LinearGradientBrush(Brush(colors["hero-start"]).Color, Brush(colors["hero-end"]).Color, 24);
         hero.Freeze();
         resources["HeroBrush"] = hero;
 

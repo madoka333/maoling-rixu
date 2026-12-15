@@ -241,7 +241,7 @@ public final class AiBridge implements AutoCloseable {
         activity.runOnUiThread(() -> {
             if (closed) return;
             int color = Color.parseColor(canvas != null && canvas.matches("#[0-9a-fA-F]{6}")
-                    ? canvas : dark ? "#101F20" : "#F6F6EF");
+                    ? canvas : dark ? "#121520" : "#F5FAF9");
             activity.getWindow().setStatusBarColor(color);
             activity.getWindow().setNavigationBarColor(color);
             View decor = activity.getWindow().getDecorView();
