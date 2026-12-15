@@ -2,7 +2,7 @@
   <img src="docs/art/kitten.png" width="92" height="92" alt="抱着记事本的铃铛猫">
   <h1>猫铃日序</h1>
   <p>轻量、离线的日程本。打开就能安排今天，随手记下一件事。</p>
-  <p>Android · Windows x64 · 浏览器预览</p>
+  <p>Android · Windows x64 · 五种界面语言 · 六套配色</p>
   <p><a href="https://github.com/madoka333/maoling-rixu/releases/latest">下载最新版</a> · <a href="#开始使用">开始使用</a> · <a href="#从源码构建">构建与测试</a> · <a href="PRIVACY.md">隐私</a> · <a href="README.en.md">English</a></p>
 </div>
 
@@ -15,7 +15,9 @@
 
 ## 下载与安装
 
-在 [Releases](https://github.com/madoka333/maoling-rixu/releases) 选择适合设备的文件。日程与备忘可以完全离线使用，无需登录。
+**v2.2.0 的 Android 安装包约 696 KiB，Windows 轻量包约 777 KiB。** 记日程、写备忘、查看课表和切换语言均可离线完成，无需注册。
+
+[下载最新版](https://github.com/madoka333/maoling-rixu/releases/latest) · [查看所有版本](https://github.com/madoka333/maoling-rixu/releases) · [版本记录](CHANGELOG.md)
 
 | 使用环境 | 文件名结尾 | 安装方法 |
 | --- | --- | --- |
@@ -24,6 +26,12 @@
 | Windows x64，未安装运行时或不确定 | `-win-x64.zip` | 独立版自带运行时，同样需要完整解压。 |
 
 两个 Windows 包的功能和本地数据目录相同。Windows 程序尚未进行 Authenticode 签名。请从本仓库下载并[核对 SHA-256 和升级注意事项](docs/install.md)。GitHub 自动生成的 Source code 是开发源码。
+
+## 五种界面语言
+
+在「设置 → 外观 → 界面语言」选择 **简体中文、English、日本語、Deutsch 或 Français**。立即生效，无需重启或下载语言包。已有日程与备忘保留原文。
+
+[English · 日本語 · Deutsch · Français 快速上手](docs/languages.md) · [Windows 设置预览](docs/art/windows-languages.png)
 
 ## 选择外观
 
@@ -53,6 +61,7 @@
 
 | 功能 | Android 和浏览器 | Windows |
 | --- | --- | --- |
+| 五种界面语言、六套配色、深浅模式 | 支持 | 支持 |
 | 日程、重复计划、备忘、课表 | 支持 | 支持 |
 | 可选的 AI 安排建议 | 支持 | 支持 |
 | 目标投入、心愿积分、日常清单、账本、重要日 | 支持 | 暂无 |

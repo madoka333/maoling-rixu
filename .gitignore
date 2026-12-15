@@ -43,3 +43,16 @@ signing.properties
 **/.nuget/
 **/.android/
 **/adbkey*
+# Local release folders, development profiles and diagnostic dumps
+/release-output/
+*.dmp
+*.sqlite
+*.sqlite3
+*.db
+*.ppk
+*.pdb
+*.ovpn
+*.netrc
+.npmrc
+key.properties
+google-services.json

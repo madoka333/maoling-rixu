@@ -9,6 +9,12 @@
 - Windows 请完整解压到普通文件夹，阅读 `START-HERE.txt`，再打开 `MaolingRixu.exe`。无需管理员权限。两种包共用当前 Windows 用户的本地数据。
 - GitHub 的 Source code 供开发者构建。两个 Windows 包未做 Authenticode 签名。若校验不符或系统报告风险，请停止安装并核实下载来源。
 
+## 第一次打开
+
+默认显示简体中文。点击齿轮或左侧的「设置」，在「外观」顶部选择界面语言。可直接选 English、日本語、Deutsch 或 Français。[多语言上手说明](languages.md)
+
+v2.2.0 的 Android 安装包与 Windows 轻量压缩包均小于 1 MiB。这里指下载文件大小，不包括系统组件、本地保存的记录及解压后的占用。
+
 ## 校验
 
 把下载的文件与同一版本的 `SHA256SUMS.txt` 放在同一目录，打开 PowerShell。下面的命令仅校验已下载的安装包。只下载其中一个也可以核对。

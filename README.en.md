@@ -1,6 +1,6 @@
 # Maoling Rixu · 猫铃日序
 
-A lightweight, local-first planner for Android and Windows. Keep appointments and recurring plans on a timeline, pin notes, and optionally add a course timetable. The interface is in Simplified Chinese. The apps work offline without an account. Each platform has its own data format and storage.
+A lightweight, local-first planner for Android and Windows. Keep appointments and recurring plans on a timeline, pin notes, and optionally add a course timetable. The interface supports Simplified Chinese, English, Japanese, German and French. The apps work offline without an account. Each platform has its own data format and storage.
 
 The Android client bundles the web UI in a WebView. It also supports goals, routines, a personal ledger, important dates, reminders and widgets. The native Windows WPF app focuses on plans, memos and courses. Both clients can ask a user-selected HTTPS service for scheduling suggestions. This is optional and can send personal content to that service. Review [the privacy notes](PRIVACY.md) first.
 
@@ -8,15 +8,19 @@ The Android client bundles the web UI in a WebView. It also supports goals, rout
 
 ![Windows Today view with fictional appointments](docs/art/windows.png)
 
+## Choose a language
+
+Select **设置 → 外观 → 界面语言** and choose **English**. On Windows, 设置 is in the left sidebar. On Android, use the gear at the top. The switch works offline and keeps your plans and notes in their original language. [Quick start in all five languages](docs/languages.md)
+
 ## Download
 
 [Latest release](https://github.com/madoka333/maoling-rixu/releases/latest) · [All versions](https://github.com/madoka333/maoling-rixu/releases)
 
-- Android 8 or later — install the signed APK.
+- Android 8 or later — install the signed APK (about 696 KiB in v2.2.0).
 - Windows x64 — choose the Lite ZIP with [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0) installed. The standalone ZIP includes the runtime. Both editions use the same data folder. Extract the entire archive, then run `MaolingRixu.exe`.
 - Export a backup first. Verify your file against `SHA256SUMS.txt`. The Windows executable does not have an Authenticode signature.
 
-Settings offers six palettes plus light, dark and system modes. Preferences stay on the device when restoring a backup.
+The v2.2.0 Lite download is about 777 KiB. Settings offers six palettes plus light, dark and system modes. Preferences stay on the device when restoring a backup.
 
 ## Local preview and tests
 

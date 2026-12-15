@@ -4,7 +4,11 @@
 2. 双击 MaolingRixu.exe。首次打开无需登录，也无需配置 AI。
 3. 打开「计划」或「备忘」新建记录。课程和 AI 服务可以在「设置」中开启。
 
-在「设置 → 外观」中选择主题配色和明暗模式，选择会保存到本机。
+在「设置 → 外观」选择语言、明暗模式和主题配色。选择会保存到本机。
+English — Open 设置 in the left sidebar, then select English in the first row.
+日本語 — 左側の「设置」を開き、一番上の行で「日本語」を選びます。
+Deutsch — Öffne links „设置“ und wähle in der ersten Zeile „Deutsch“.
+Français — Ouvrez « 设置 » à gauche et choisissez « Français » sur la première ligne.
 
 主窗口快捷键
 Ctrl+1 今日    Ctrl+2 计划    Ctrl+3 备忘
@@ -12,7 +16,7 @@ Ctrl+N 新建计划    Ctrl+Shift+N 写备忘    F5 刷新
 误操作后，若上方仍有「撤回」，可立即恢复上一步。退出前请另存重要备份。
 
 数据保存在 %LOCALAPPDATA%\MaolingRixu 文件夹。移动应用程序文件不会移动这些数据。
-在「设置 → 备份与恢复」导出新文件。导入前会显示两边的数量，保留本机 AI 连接设置和课表开关。
+在「设置 → 备份与恢复」导出新文件。导入前会显示两边的数量，保留本机 AI 连接设置、语言、外观和课表开关。
 可导入 Windows 版的完整 v2 状态文件，移动端备份请在 Android 或浏览器中恢复。
 如果找不到主文件且存在有效的上一份快照，启动时会询问是否恢复。数据损坏时请先另外保存原文件。
 
@@ -21,6 +25,10 @@ Ctrl+N 新建计划    Ctrl+Shift+N 写备忘    F5 刷新
 示例表头与课程如下。用英文逗号分列，带逗号的字段用英文双引号包住。
 课程,星期,开始,结束,地点,周次,备注
 读书会,周一,08:00,09:30,图书馆,1-16单,带书签
+
+也可用英文列名和数字星期（1 为周一，7 为周日）。示例中的 odd 表示单周，even 表示双周。
+course,weekday,start,end,location,weeks
+Book club,1,08:00,09:30,Library,1-16odd
 
 可将「开始,结束」换成「开始,时长」或单列「节次」。时长用分钟，连续节次如 1-2。
 未填周次表示全学期。未填时间表示时间待定。无效或完全重复的行会列出，确认后只新增预览中的课程。
