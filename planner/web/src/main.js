@@ -26,7 +26,7 @@ import { monthDay, weekday, dateCn } from './ui/format.js';
 import { topbar, bottomNav, sideRail, sheet, btn, banner, esc, empty } from './ui/components.js';
 import { renderToday, renderTodayTimeline } from './screens/today.js';
 import { renderMore } from './screens/more.js';
-import { renderLedger, renderLedgerSheet } from './screens/ledger.js';
+import { LEDGER_PAGE_SIZE, ledgerLimit, renderLedger, renderLedgerSheet } from './screens/ledger.js';
 import { parseLedgerAmount } from './domain/ledger.js';
 import { validDate } from './core/date.js';
 import { renderImportantDays, renderImportantDaySheet } from './screens/important-days.js';
@@ -2244,7 +2244,7 @@ function ledgerEntryValues(data, prefix = '') {
 function submitLedger(form) {
   const data = new FormData(form), kind = form.dataset.form;
   try {
-    if (kind === 'ledger-month') { const month = String(data.get('month')); if (!validDate(month + '-01')) throw Error(tr('请选择有效月份')); ui.ledgerMonth = month; ui.ledgerLimit = 40; render(); return; }
+    if (kind === 'ledger-month') { const month = String(data.get('month')); if (!validDate(month + '-01')) throw Error(tr('请选择有效月份')); ui.ledgerMonth = month; ui.ledgerLimit = LEDGER_PAGE_SIZE; render(); return; }
     if (kind === 'ledger-images') { void prepareLedgerImages(form.querySelector('[type="file"]')?.files); return; }
     if (kind === 'ledger-account') {
       const values = { name: String(data.get('name') || ''), currency: String(data.get('currency') || ''), openingBalanceCents: parseLedgerAmount(String(data.get('openingBalance') || '0'), { signed: true }) };
@@ -2277,7 +2277,7 @@ function handleLedgerAction(action, id) {
     else if (action === 'ledger-start-recognition') void recognizeLedgerImages();
     else if (action === 'ledger-cancel-recognition') { ledgerPreparing++; ledgerController?.abort(); ledgerController = null; if (ui.sheet) { ui.sheet.busy = false; renderSheet(); } }
     else if (action === 'ledger-remove-image' && ui.sheet?.type === 'ledger' && !ui.sheet.busy) { const image = ui.sheet.images.splice(Number(id), 1)[0]; if (image) releaseCourseImage(image); ui.sheet.candidates = []; renderSheet({ resetInputs: true }); }
-    else if (action === 'ledger-more') { ui.ledgerLimit = (ui.ledgerLimit || 50) + 50; render(); }
+    else if (action === 'ledger-more') { ui.ledgerLimit = ledgerLimit(ui) + LEDGER_PAGE_SIZE; render(); }
     else if (action === 'ledger-delete-entry' || action === 'ledger-delete-account') {
       openSheet({ type: 'ledger-delete', id, account: action === 'ledger-delete-account' });
     } else if (action === 'ledger-confirm-delete') {
