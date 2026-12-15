@@ -1,5 +1,7 @@
 # Windows 分发说明
 
+传入 `-Lite` 时使用系统已安装的 .NET 8 桌面运行时，不会随包分发 Windows 桌面与 .NET Core 运行时。两种包都包含应用使用的依赖许可。
+
 猫铃日序的自有代码按根目录 MIT 许可提供。软件包中的运行时、平台组件和依赖各有自己的许可。仅在 Windows 上使用此构建。
 
 `Package.ps1` 从生成的 MaolingRixu.deps.json 读取实际发布版本，在压缩包的 licenses/versions.txt 记录以下组件，并复制它们的软件包许可和可用的第三方声明。
