@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { buildSeed } from './fixtures.mjs';
 import { startRixuServer } from '../../scripts/serve.mjs';
 import { palettes } from '../../web/src/domain/palettes.js';
 
@@ -24,6 +25,13 @@ try {
       return [root.dataset.palette, root.dataset.theme, ...colors,
         document.querySelector('meta[name="theme-color"]').content, ...window.chromeColor];
     });
+    const verifySamples = async tone => {
+      const samples = await page.locator('.palette-stripe').evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node);
+        return ['hero-start', 'hero-end', 'action-color'].map(key => style.getPropertyValue('--' + key).trim());
+      }));
+      assert.deepEqual(samples, palettes.map(p => [p[tone]['hero-start'], p[tone]['hero-end'], p[tone]['action-color']]));
+    };
     await page.locator('#reminder-lead').fill('18');
     for (const tone of ['light', 'dark']) {
       await mode(tone).click();
@@ -33,6 +41,7 @@ try {
         const { canvas } = colors;
         assert.deepEqual(await appearance(), [palette.id, tone, canvas, colors['action-color'],
           colors['hero-start'], colors['hero-end'], canvas, tone === 'dark', canvas]);
+        await verifySamples(tone);
         assert.equal(await page.locator('#reminder-lead').inputValue(), '18');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
@@ -44,6 +53,7 @@ try {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
     assert.ok(await choice('sakura').evaluate(r => document.activeElement === r));
+    await verifySamples('dark');
     await page.reload();
     assert.deepEqual((await appearance()).slice(0, 2), ['sakura', 'dark']);
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw Error('full'); }; });
@@ -53,7 +63,30 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('PASS palettes: 36 mode/width combinations, keyboard, reload, drafts and failed saves');
+  console.log('PASS palettes: 36 mode/width combinations, previews, keyboard, reload, drafts and failed saves');
+
+  const mobile = await browser.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true, timezoneId: 'UTC' });
+  await mobile.clock.setFixedTime(new Date('2026-01-20T09:00:00Z'));
+  const seed = buildSeed({ theme: 'dark' });
+  seed.plans = [{ ...seed.plans[0], date: '2026-01-20', start: '09:30' }];
+  await mobile.addInitScript(state => localStorage.setItem('maolingrixu.state.v1', JSON.stringify(state)), seed);
+  await mobile.goto('http://127.0.0.1:' + port + '/#/today');
+  for (const [route, selector] of [['today', '.tl-check'], ['plans', '.plan-check']]) {
+    await mobile.evaluate(page => { location.hash = '#/' + page; }, route);
+    const check = mobile.locator(selector).first();
+    await check.waitFor({ state: 'visible' });
+    const box = await check.boundingBox();
+    assert.ok(box.width >= 48 && box.height >= 48);
+    // Tap outside the small visible ring but still inside its touch target.
+    const wasDone = await check.evaluate(node => node.classList.contains('done'));
+    await check.tap({ position: { x: 6, y: 24 } });
+    await mobile.waitForFunction(([query, done]) => {
+      const node = document.querySelector(query);
+      return node && node.classList.contains('done') !== done;
+    }, [selector, wasDone], { timeout: 4000 });
+  }
+  await mobile.close();
+  console.log('PASS completion controls: both 48px touch targets work beyond their visible markers');
 } finally {
   await browser.close();
   server.closeAllConnections();

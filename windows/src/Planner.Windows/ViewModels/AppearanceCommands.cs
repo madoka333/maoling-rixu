@@ -5,21 +5,31 @@ using Planner.Windows.Common;
 
 namespace Planner.Windows.ViewModels;
 
-public sealed class PaletteOption(string id, string label, Brush deep, Brush pale, Brush mark) : ObservableObject
+public sealed class PaletteOption(Palette palette) : ObservableObject
 {
-    public string Id { get; } = id;
-    public string Name => Ui.T(label);
-    public Brush Deep { get; } = deep;
-    public Brush Pale { get; } = pale;
-    public Brush Mark { get; } = mark;
+    private bool? _dark;
+    public string Id => palette.Id;
+    public string Name => Ui.T(palette.Name);
+    public Brush Card { get; private set; } = Brushes.Transparent;
+    public Brush Accent { get; private set; } = Brushes.Transparent;
     internal void RefreshName() => OnPropertyChanged(nameof(Name));
+
+    internal void Preview(bool dark)
+    {
+        if (_dark == dark) return;
+        _dark = dark;
+        var colors = dark ? palette.Dark : palette.Light;
+        Card = ThemeResources.Card(colors);
+        Accent = ThemeResources.Brush(colors["action-color"]);
+        OnPropertyChanged(nameof(Card));
+        OnPropertyChanged(nameof(Accent));
+    }
 }
 
 public sealed partial class MainViewModel
 {
-    public IReadOnlyList<PaletteOption> Palettes { get; } = Appearance.Palettes.Select(p =>
-        new PaletteOption(p.Id, p.Name, ThemeResources.Brush(p.Light["action-color"]),
-            ThemeResources.Brush(p.Light["hero-start"]), ThemeResources.Brush(p.Light["hero-end"]))).ToArray();
+    public IReadOnlyList<PaletteOption> Palettes { get; } = Appearance.Palettes
+        .Select(p => new PaletteOption(p)).ToArray();
 
     public string SelectedPalette
     {

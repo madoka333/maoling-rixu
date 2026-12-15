@@ -62,7 +62,8 @@ public partial class MainWindow : Window
         if (_viewModel is null) return;
         var selection = (_viewModel.SelectedPalette, _viewModel.SelectedTheme);
         if (!force && _applied == selection) return;
-        ThemeResources.Apply(selection.SelectedPalette, selection.SelectedTheme);
+        var dark = ThemeResources.Apply(selection.SelectedPalette, selection.SelectedTheme);
+        foreach (var option in _viewModel.Palettes) option.Preview(dark);
         _applied = selection;
     }
 

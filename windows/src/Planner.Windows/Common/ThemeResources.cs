@@ -14,6 +14,14 @@ internal static class ThemeResources
         return brush;
     }
 
+    internal static LinearGradientBrush Card(IReadOnlyDictionary<string, string> colors)
+    {
+        var brush = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(colors["hero-start"]),
+            (Color)ColorConverter.ConvertFromString(colors["hero-end"]), 24);
+        brush.Freeze();
+        return brush;
+    }
+
     private static bool SystemDark()
     {
         try
@@ -29,7 +37,7 @@ internal static class ThemeResources
 
     private static ResourceDictionary? _active;
 
-    internal static void Apply(string selected, string mode)
+    internal static bool Apply(string selected, string mode)
     {
         var resources = new ResourceDictionary();
         var palette = Appearance.Find(selected);
@@ -54,9 +62,7 @@ internal static class ThemeResources
         Set("OnNotice", dark ? colors["text-primary"] : colors["paper"]);
         Set("Hover", dark ? "#12ffffff" : "#0d000000");
         Set("Pressed", dark ? "#1affffff" : "#18000000");
-        var hero = new LinearGradientBrush(Brush(colors["hero-start"]).Color, Brush(colors["hero-end"]).Color, 24);
-        hero.Freeze();
-        resources["HeroBrush"] = hero;
+        resources["HeroBrush"] = Card(colors);
 
         // Publish all colors together, avoiding a layout pass for every replacement.
         var dictionaries = Application.Current.Resources.MergedDictionaries;
@@ -64,5 +70,6 @@ internal static class ThemeResources
         if (index < 0) dictionaries.Add(resources);
         else dictionaries[index] = resources;
         _active = resources;
+        return dark;
     }
 }

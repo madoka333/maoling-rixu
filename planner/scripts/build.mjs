@@ -68,11 +68,10 @@ const palettes = JSON.parse(fs.readFileSync(path.join(root, '../shared/palettes.
 const declarations = colors => Object.entries(colors).map(([key, value]) => '--' + key + ':' + value).join(';');
 for (const [index, { id, light, dark }] of palettes.entries()) {
   const selector = index === 0 ? ':root' : ':root[data-palette="' + id + '"]';
-  css += '\n' + selector + '{' + declarations(light) + '}\n' +
-    selector + '[data-theme="dark"]{' + declarations(dark) + '}\n';
-  css += '.palette-choice[data-sample="' + id + '"]{' + declarations({
-    'sample-deep': light['action-color'], 'sample-pale': light['hero-start'], 'sample-mark': light['hero-end']
-  }) + '}\n';
+  // A swatch uses exactly the same tokens as its card, scoped to the preview.
+  const sample = '.palette-choice[data-sample="' + id + '"] .palette-stripe';
+  css += '\n' + selector + ',' + sample + '{' + declarations(light) + '}\n' +
+    selector + '[data-theme="dark"],:root[data-theme="dark"] ' + sample + '{' + declarations(dark) + '}\n';
 }
 
 const fontNames = ['bricolage-700.woff2', 'plex-sans-400.woff2', 'plex-mono-400.woff2', 'plex-mono-500.woff2'];
