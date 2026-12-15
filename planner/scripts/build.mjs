@@ -47,9 +47,21 @@ const result = await build({
   logLevel: 'warning'
 });
 
-let css = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'workspace.css', 'life.css', 'celebration.css', 'objectives.css', 'home.css']
+let css = ['tokens.css', 'base.css', 'components.css', 'screens.css', 'workspace.css', 'life.css', 'celebration.css', 'objectives.css', 'home.css', 'appearance.css']
   .map(name => fs.readFileSync(path.join(web, 'styles', name), 'utf8'))
   .join('\n');
+
+// Keep the initial paint and desktop resources in sync with the same color table.
+const palettes = JSON.parse(fs.readFileSync(path.join(root, '../shared/palettes.json'), 'utf8'));
+const declarations = colors => Object.entries(colors).map(([key, value]) => '--' + key + ':' + value).join(';');
+for (const [index, { id, name, light, dark, ...hero }] of palettes.entries()) {
+  const selector = index === 0 ? ':root' : ':root[data-palette="' + id + '"]';
+  css += '\n' + selector + '{' + declarations({ ...hero, ...light }) + '}\n' +
+    selector + '[data-theme="dark"]{' + declarations(dark) + '}\n';
+  css += '.palette-choice[data-sample="' + id + '"]{' + declarations({
+    'sample-deep': hero['hero-start'], 'sample-pale': light['action-faint'], 'sample-mark': hero.highlight
+  }) + '}\n';
+}
 
 const fontNames = ['bricolage-700.woff2', 'plex-sans-400.woff2', 'plex-mono-400.woff2', 'plex-mono-500.woff2'];
 const fontData = {};

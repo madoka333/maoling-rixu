@@ -1,3 +1,4 @@
+import { palettes } from '../domain/palettes.js';
 import { testTargetText } from '../ui/ai-destination.js';
 import { icon } from '../ui/icons.js';
 import { pageHead, btn, chip, esc, sheet, field } from '../ui/components.js';
@@ -6,7 +7,7 @@ const licenses = typeof __THIRD_PARTY_LICENSES__ === 'undefined' ? [] : __THIRD_
 function draftOf(ctx) {
   const stored = ctx.state.settings;
   return ctx.ui.settingsDraft || {
-    apiBaseUrl: stored.apiBaseUrl, apiKey: '', model: stored.model, theme: stored.theme, clearKey: false
+    apiBaseUrl: stored.apiBaseUrl, apiKey: '', model: stored.model, clearKey: false
   };
 }
 
@@ -58,11 +59,16 @@ export function renderSettings(ctx) {
     '<p class="settings-note">网页需保持打开。Android 需开启通知，省电设置可能推迟提醒。最多同步未来 30 天内的 256 条提醒。</p>' +
     '<div class="settings-actions">' + btn('保存提醒', { action: 'save-reminders', variant: 'primary' }) + btn('测试弹窗', { action: 'test-reminder' }) + '</div></div></section>';
 
-  const themeBlock = '<section class="settings-block"><div class="settings-head"><h2>外观</h2><p>主题切换后自动保存。</p></div>' +
-    '<div class="settings-body"><div class="theme-row"><div class="segmented" role="tablist" aria-label="主题">' +
+  const themeBlock = '<section class="settings-block appearance"><div class="settings-head"><h2>外观</h2><p>更改后自动保存到本机</p></div>' +
+    '<div class="settings-body"><div class="theme-row"><div class="segmented" role="group" aria-label="明暗模式">' +
     [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) =>
-      '<button type="button" role="tab" aria-selected="' + (draft.theme === key) + '" class="seg-btn' + (draft.theme === key ? ' active' : '') + '" data-action="set-theme" data-value="' + key + '">' + label + '</button>'
-    ).join('') + '</div></div></div></section>';
+      '<button type="button" aria-pressed="' + (state.settings.theme === key) + '" class="seg-btn' + (state.settings.theme === key ? ' active' : '') + '" data-action="set-theme" data-value="' + key + '">' + label + '</button>'
+    ).join('') + '</div></div>' +
+    '<fieldset class="palette-options"><legend>主题配色</legend><div class="palette-grid">' +
+    palettes.map(({ id, name }) => '<label class="palette-choice" data-sample="' + id + '">' +
+      '<input type="radio" name="palette" value="' + id + '"' + (state.settings.palette === id ? ' checked' : '') + '>' +
+      '<span class="palette-tile"><span aria-hidden="true" class="palette-stripe"></span>' + esc(name) + '</span></label>'
+    ).join('') + '</div></fieldset></div></section>';
 
   const dataBlock = '<section class="settings-block backup-block"><div class="settings-head"><h2>备份与恢复</h2>' +
     '<p>Android 和浏览器可互相导入。Windows 版使用独立格式。</p></div>' +

@@ -27,25 +27,14 @@
   src: url("../assets/fonts/plex-mono-500.woff2") format("woff2");
 }
 
-/* Paper, sea glass, brass and vermilion. Text colours are paired with opaque surfaces. */
+/* Surface and accent colors are generated from shared/palettes.json. */
 :root {
   color-scheme: light;
-  --canvas: #f6f6ef;
-  --paper: #fffefa;
-  --surface: #fffefa;
-  --surface-2: #eff4ed;
-  --surface-3: #e4efe8;
+  --surface: var(--paper);
   --surface-solid: var(--paper);
   --bg: var(--canvas);
-  --text-primary: #153635;
-  --text-secondary: #3b5554;
-  --text-muted: #546c66;
-  --border-normal: #d8e3da;
-  --border-strong: #b3c9c1;
   --panel-edge: var(--border-normal);
-  --action-color: #006b68;
-  --action-faint: #d8f1e9;
-  --on-action: #fafff9;
+  --on-action: #ffffff;
   --stamp: #b04031;
   --stamp-soft: #ffede5;
   --ok: #226443;
@@ -67,19 +56,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101f20;
-  --paper: #192e2f;
-  --surface: #192e2f;
-  --surface-2: #203a3a;
-  --surface-3: #284745;
-  --text-primary: #edf7ef;
-  --text-secondary: #c5ded7;
-  --text-muted: #a4c1ba;
-  --border-normal: #314d4b;
-  --border-strong: #54706d;
-  --action-color: #73d9c8;
-  --action-faint: #1d4540;
-  --on-action: #0a2b2a;
+  --on-action: var(--canvas);
   --stamp: #ff9c84;
   --stamp-soft: #4d302a;
   --ok: #a0e3ac;

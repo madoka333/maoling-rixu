@@ -1,3 +1,4 @@
+import { paletteFor } from './domain/palettes.js';
 import { COURSE_FILE_BYTES } from './domain/course-csv.js';
 import { testTargetText } from './ui/ai-destination.js';
 import { saveBackup } from './ui/save-backup.js';
@@ -63,7 +64,8 @@ let courseRecogController = null;
 let courseImagePrepareToken = 0;
 let courseImagePrepareQueue = Promise.resolve();
 let shellCache = { head: '', foot: '' };
-let chromeDark = null;
+let chromeCanvas = null;
+let changingAppearance = false;
 
 const ui = {
   route: 'today',
@@ -132,18 +134,37 @@ function isDark() {
 
 function applyTheme() {
   const dark = isDark();
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#101f20' : '#f6f6ef');
-  // 每次 store 变化都会走到这里；系统栏颜色没变就不跨 JS 桥打扰 UI 线程。
-  if (dark === chromeDark) return;
-  chromeDark = dark;
+  const mode = dark ? 'dark' : 'light';
+  const palette = paletteFor(state.settings.palette);
+  const canvas = palette[mode].canvas;
+  if (canvas === chromeCanvas) return;
+  chromeCanvas = canvas;
+  const root = document.documentElement;
+  root.dataset.palette = palette.id;
+  root.dataset.theme = mode;
+  root.style.colorScheme = mode;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
+  try { window.RixuNative?.setChrome?.(dark, canvas); }
+  catch { /* platform chrome is best-effort */ }
+}
+
+function changeAppearance(key, value) {
+  if (state.settings[key] === value) return;
+  // Keep unsaved fields, scroll position and keyboard focus on the live page.
+  changingAppearance = true;
   try {
-    if (window.RixuNative && typeof window.RixuNative.setChrome === 'function') {
-      window.RixuNative.setChrome(dark);
-    }
-  } catch (e) { /* platform chrome is best-effort */ }
+    app.settings.update({ [key]: value });
+  } catch (error) {
+    toast(errorMessage(error));
+  } finally {
+    changingAppearance = false;
+  }
+  for (const button of ROOT.querySelectorAll('[data-action="set-theme"]')) {
+    const selected = button.dataset.value === state.settings.theme;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  for (const radio of ROOT.querySelectorAll('.palette-choice input')) radio.checked = radio.value === state.settings.palette;
 }
 
 function ensureSettingsDraft(force) {
@@ -152,7 +173,6 @@ function ensureSettingsDraft(force) {
       apiBaseUrl: state.settings.apiBaseUrl || '',
       apiKey: '',
       model: state.settings.model || '',
-      theme: state.settings.theme,
       clearKey: false
     };
   }
@@ -1068,7 +1088,7 @@ function saveSettings() {
   try {
     app.settings.update(patch);
     const next = app.store.getState().settings;
-    ui.settingsDraft = { apiBaseUrl: next.apiBaseUrl, apiKey: '', model: next.model, theme: next.theme, clearKey: false };
+    ui.settingsDraft = { apiBaseUrl: next.apiBaseUrl, apiKey: '', model: next.model, clearKey: false };
     ui.settingsError = null;
     invalidateSettingsTest();
     ui.ai.error = null;
@@ -1949,6 +1969,7 @@ let suppressStoreRender = false;
 function onStoreChange(next, nextStatus) {
   state = next;
   status = nextStatus;
+  if (changingAppearance) { applyTheme(); return; }
   if (!nextStatus.error && !nextStatus.persistenceBlocked) {
     for (const [kind, pending] of submittedDrafts) {
       if (next[kind === 'plan' ? 'plans' : 'memos'].some(row => row.id === pending.id)) {
@@ -2138,16 +2159,7 @@ function onDocumentClick(event) {
       ui.settingsTest = { tone: '', text: '保存设置后清除 Key' };
       render();
       break;
-    case 'set-theme': {
-      try {
-        app.settings.update({ theme: value });
-        ensureSettingsDraft(false);
-        ui.settingsDraft.theme = value;
-        applyTheme();
-        render();
-      } catch (e) { ui.settingsError = errorMessage(e); render(); }
-      break;
-    }
+    case 'set-theme': changeAppearance('theme', value); break;
     case 'export-data': openExport(); break;
     case 'export-before-upgrade': openExport(true); break;
     case 'import-data': openImport(); break;
@@ -2460,6 +2472,10 @@ function onDocumentClickChips(event) {
 }
 
 function onDocumentChange(event) {
+  if (event.target.matches?.('.palette-choice input:checked')) {
+    changeAppearance('palette', event.target.value);
+    return;
+  }
   const lifeFilter = event.target;
   for (const [attribute, key] of [['data-life-stat-reward', 'lifeStatsReward'], ['data-life-stat-group', 'lifeStatsGroup'], ['data-life-stat-range', 'lifeStatsRange']]) {
     if (lifeFilter.matches?.('[' + attribute + ']')) { ui[key] = lifeFilter.value; render(); return; }
@@ -2667,7 +2683,7 @@ function init() {
   });
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const listener = () => { if (state && state.settings.theme === 'system') { applyTheme(); render(); } };
+    const listener = () => { if (state && state.settings.theme === 'system') applyTheme(); };
     if (mq.addEventListener) mq.addEventListener('change', listener);
     else if (mq.addListener) mq.addListener(listener);
   }
