@@ -1,5 +1,15 @@
 # 版本记录
 
+## [2.3.0](https://github.com/madoka333/maoling-rixu/releases/tag/v2.3.0) · 2026-12-16
+
+- Android 与浏览器批量预览账目时只扫描一次旧账，保留原有的首条匹配和整批回滚规则。[#32](https://github.com/madoka333/maoling-rixu/pull/32)
+- 目标页一次汇总有效投入，复用选中目标的卡片进度，按小目标分组显示关联计划。[#33](https://github.com/madoka333/maoling-rixu/pull/33)
+- 排期预览跳过与改动无关的冲突，保留课程、重复日程与跨夜检查。修复导入编号含竖线时两组冲突可能合并的问题。[#34](https://github.com/madoka333/maoling-rixu/pull/34)
+- 修改备忘时复用其他模块的只读数据。仍按 v6 格式整体保存，本机写入成功后再更新列表。[#35](https://github.com/madoka333/maoling-rixu/pull/35)
+- 新增[离线性能复测方法](docs/performance.md)。测试脚本不随安装包分发。[#36](https://github.com/madoka333/maoling-rixu/pull/36)
+- 账本每次多显示 40 笔，切月后恢复首屏数量。末页按钮按实际剩余笔数显示，五种语言同步更新。[#37](https://github.com/madoka333/maoling-rixu/pull/37)
+- Android 版本码升至 29，保留原有应用 ID 和签名证书。Windows 同步版本号。两端沿用现有备份格式。
+
 ## [2.2.2](https://github.com/madoka333/maoling-rixu/releases/tag/v2.2.2) · 2026-12-15
 
 - Android 与浏览器的备忘置顶、取消置顶、编辑、新建和删除，会等本机保存成功后再更新列表。保存失败时保留输入或确认窗口。

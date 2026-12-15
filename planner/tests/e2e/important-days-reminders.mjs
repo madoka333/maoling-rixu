@@ -10,6 +10,8 @@ let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : undefined), headless: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  // A real minute rollover refreshes the route and replaces this injected fixture.
+  await page.clock.setFixedTime(new Date(2026, 9, 31, 12));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/__modules/**', async route => {
@@ -59,6 +61,8 @@ try {
   assert.equal(await page.evaluate(() => document.querySelector('dialog').matches(':modal')), true);
   if (process.env.RIXU_REMINDER_SCREENSHOT) await page.screenshot({ path: process.env.RIXU_REMINDER_SCREENSHOT });
   await page.getByRole('button', { name: '知道了', exact: true }).click();
+  // dialog.close() queues the close handler that removes the node and restores focus.
+  await page.locator('dialog').waitFor({ state: 'detached', timeout: 3000 });
   assert.equal(await page.locator('dialog').count(), 0);
   assert.equal(await page.evaluate(() => window.reminderEventLeaked ?? false), false);
   assert.equal(await page.locator('#test-plan-reminder').evaluate(element => document.activeElement === element), true);
