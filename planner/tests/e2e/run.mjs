@@ -94,6 +94,18 @@ async function test(name, fn) {
 function state(page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('maolingrixu.state.v1')));
 }
+// Refuse only the main record. The separate draft store must remain usable.
+async function rejectStateWrites(page) {
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'maolingrixu.state.v1') throw new DOMException('Test quota', 'QuotaExceededError');
+      return write.call(this, key, value);
+    };
+    window.restoreStateWrites = () => { Storage.prototype.setItem = write; };
+  });
+  return () => page.evaluate(() => window.restoreStateWrites());
+}
 async function waitSheetGone(page) {
   await page.waitForFunction(() => !document.querySelector('.sheet'));
 }
@@ -907,6 +919,56 @@ await test('courses: AI suggestion overlapping class requires confirmation', asy
     const st = await state(page);
     assert.equal(st.decisions[0].appliedAt > 0, true);
   });
+});
+
+await test('memo: failed pin, edit, delete and undo keep the last saved version and can retry', async () => {
+  const seed = buildSeed();
+  seed.memos = [seed.memos.find(m => !m.pinned)];
+  await withPage(seed, async page => {
+    const pin = page.locator('.memo-pin');
+    let resume = await rejectStateWrites(page);
+    await pin.click();
+    assert.match(await page.locator('.toast').innerText(), /无法保存/);
+    assert.equal(await page.locator('.memo-pin.active').count(), 0);
+    assert.equal((await state(page)).memos[0].pinned, false);
+    await resume();
+    await pin.click();
+    assert.equal((await state(page)).memos[0].pinned, true);
+    await page.reload();
+    await page.locator('.memo-pin.active').waitFor();
+
+    await clickAction(page, 'open-memo');
+    await page.fill('#memo-body', '编辑后重试');
+    resume = await rejectStateWrites(page);
+    const submit = page.locator('[form="memo-form"]');
+    await submit.click();
+    assert.match(await page.locator('[data-form-error]').innerText(), /无法保存/);
+    assert.equal(await page.inputValue('#memo-body'), '编辑后重试');
+    assert.equal((await state(page)).memos[0].body, seed.memos[0].body);
+    await resume();
+    await submit.click();
+    await waitSheetGone(page);
+    const saved = (await state(page)).memos;
+    assert.equal(saved[0].body, '编辑后重试');
+
+    await clickAction(page, 'open-memo');
+    await clickAction(page, 'delete-memo');
+    resume = await rejectStateWrites(page);
+    await clickAction(page, 'confirm-delete-memo');
+    assert.match(await page.locator('.sheet .form-error.show').innerText(), /无法保存/);
+    assert.deepEqual((await state(page)).memos, saved);
+    await resume();
+    await clickAction(page, 'confirm-delete-memo');
+    await waitSheetGone(page);
+    resume = await rejectStateWrites(page);
+    await page.locator('.toast-undo').click();
+    assert.equal((await state(page)).memos.length, 0);
+    assert.equal(await page.locator('.memo-card').count(), 0);
+    await resume();
+    await page.getByRole('button', { name: '重试撤回' }).click();
+    await page.reload();
+    assert.deepEqual((await state(page)).memos, saved);
+  }, { route: 'memos' });
 });
 
 await test('memo: create, pin, search, reload, delete undo', async () => {
@@ -2201,12 +2263,19 @@ await test('new drafts: erased content and cleared drafts do not return', async 
 await test('new drafts: failed main save retry does not duplicate record', async () => {
   await withPage(buildSeed({ withData: false }), async page => {
     await page.locator('.nav-item', { hasText: '备忘' }).click(); await clickAction(page, 'new-memo');
-    await page.evaluate(() => { const original = Storage.prototype.setItem; Storage.prototype.setItem = function(k,v) { if (k === 'maolingrixu.state.v1' && window.__failMain) throw Error('injected'); return original.call(this,k,v); }; window.__failMain = true; });
-    await page.fill('#memo-body', '一次提交'); await page.locator('[form="memo-form"]').click(); await waitSheetGone(page);
-    await clickAction(page, 'new-memo'); assert.equal(await page.locator('#memo-body').inputValue(), '一次提交');
-    await page.evaluate(() => { window.__failMain = false; });
+    const resume = await rejectStateWrites(page);
+    await page.fill('#memo-body', '一次提交');
+    await page.locator('[form="memo-form"]').click();
+    assert.match(await page.locator('[data-form-error]').innerText(), /无法保存/);
+    assert.equal(await page.inputValue('#memo-body'), '一次提交');
+    assert.equal((await state(page)).memos.length, 0);
+    await page.locator('.sheet-close').click();
+    await clickAction(page, 'new-memo');
+    assert.equal(await page.inputValue('#memo-body'), '一次提交');
+    await resume();
     await page.locator('[form="memo-form"]').click(); await waitSheetGone(page);
     assert.equal((await state(page)).memos.filter(m => m.body === '一次提交').length, 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem('maolingrixu.draft.memo.v1')), null);
   });
 });
 

@@ -13,14 +13,15 @@ export function searchMemos(memos, query = '') {
     .sort(compareMemos);
 }
 export function createMemos(store, clock = Date.now) {
+  const commit = mutate => store.update(mutate, { requirePersist: true });
   return {
     create(input) {
       const now = clock(), m = { id: id('me'), ...memoFields(input), createdAt: now, updatedAt: now };
-      store.update(s => { s.memos.push(m); });
+      commit(s => { s.memos.push(m); });
       return m.id;
     },
     update(memoId, patch) {
-      store.update(s => {
+      commit(s => {
         const m = s.memos.find(m => m.id === memoId);
         assert(m, tr('备忘已不存在'), 'NOT_FOUND');
         Object.assign(m, memoFields({ ...m, ...patch }), { updatedAt: clock() });
@@ -28,7 +29,7 @@ export function createMemos(store, clock = Date.now) {
     },
     remove(memoId) {
       let removed;
-      store.update(s => {
+      commit(s => {
         const index = s.memos.findIndex(m => m.id === memoId);
         assert(index >= 0, tr('备忘已不存在'), 'NOT_FOUND');
         [removed] = s.memos.splice(index, 1);
@@ -36,7 +37,7 @@ export function createMemos(store, clock = Date.now) {
       return removed;
     },
     restore(memo) {
-      store.update(s => {
+      commit(s => {
         assert(!s.memos.some(m => m.id === memo.id), tr('备忘已经存在'));
         s.memos.push(memo);
       });

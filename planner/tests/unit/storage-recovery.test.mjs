@@ -77,3 +77,39 @@ test('a later edit invalidates a previously failed undo', () => {
   assert.equal(app.store.getState(), afterEdit);
   assert.equal(f.disk(), disk);
 });
+
+function expectRejectedWrite(f, action) {
+  f.fail(true);
+  const { store } = f.app;
+  const before = store.getState(), disk = f.disk(), revision = store.getStatus().revision;
+  const notifications = f.notifications();
+  assert.throws(action, { code: 'PERSIST_FAILED' });
+  assert.equal(store.getState(), before);
+  assert.equal(store.getStatus().revision, revision);
+  assert.equal(f.notifications(), notifications);
+  assert.equal(f.disk(), disk);
+  f.fail(false);
+}
+
+test('memo writes: rejected changes never reach the list, later saves or observers', () => {
+  const f = setup(), { app } = f;
+  const { memos } = app;
+  const [original] = app.store.getState().memos;
+  const toggle = () => memos.update(original.id, { pinned: false });
+  expectRejectedWrite(f, toggle);
+  expectRejectedWrite(f, () => memos.update(original.id, { body: 'Edited' }));
+  const create = () => memos.create({ body: 'New memo' });
+  expectRejectedWrite(f, create);
+  const id = create();
+  assert.deepEqual(JSON.parse(f.disk()).memos[0], original);
+  assert.equal(app.store.getState().memos.length, 2);
+  toggle();
+  assert.equal(JSON.parse(f.disk()).memos[0].pinned, false);
+  expectRejectedWrite(f, () => memos.remove(id));
+  const removed = memos.remove(id);
+  expectRejectedWrite(f, () => memos.restore(removed));
+  memos.restore(removed);
+  assert.deepEqual(JSON.parse(f.disk()).memos, app.store.getState().memos);
+  assert.equal(app.store.getState().memos.length, 2);
+  assert.equal(f.notifications(), 4);
+});

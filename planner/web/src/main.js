@@ -47,7 +47,7 @@ const clipboardPending = new Map();
 const composingSearchInputs = new WeakSet();
 const renderedSearchValues = new WeakMap();
 const draftCache = createDraftCache();
-const submittedDrafts = new Map();
+let pendingPlanDraft = null;
 let draftTimer = 0;
 
 let app = null;
@@ -473,14 +473,8 @@ function clearNewDraft() {
   focusSheet();
 }
 
-function finishNewDraft(kind, id) {
+function finishNewDraft(kind) {
   const saved = draftCache.get(kind);
-  if (app.store.getStatus().error || app.store.getStatus().persistenceBlocked) {
-    const row = state[kind === 'plan' ? 'plans' : 'memos'].find(item => item.id === id);
-    submittedDrafts.set(kind, { id, revision: saved.revision, snapshot: JSON.stringify(row) });
-    return false;
-  }
-  submittedDrafts.delete(kind);
   if (!saved.value && !saved.error) return false;
   const result = draftCache.clear(kind);
   if (result.error) toast(tr('记录已保存，但旧草稿未能清空；请在新建窗口清空草稿。'));
@@ -525,9 +519,8 @@ function openSheet(next) {
   if (kind) {
     const saved = draftCache.get(kind);
     next.draft = saved.value; next.draftStatus = saved.error || '';
-    const pending = submittedDrafts.get(kind);
-    const row = pending && state[kind === 'plan' ? 'plans' : 'memos'].find(item => item.id === pending.id);
-    if (pending && (kind === 'plan' || pending.revision === saved.revision) && JSON.stringify(row) === pending.snapshot) {
+    const pending = kind === 'plan' && pendingPlanDraft;
+    if (pending && JSON.stringify(state.plans.find(row => row.id === pending.id)) === pending.snapshot) {
       next.pendingSubmitId = pending.id; next.pendingSubmitSnapshot = pending.snapshot;
     }
   }
@@ -719,7 +712,8 @@ function renderSheet(options = {}) {
   } else if (ui.sheet.type === 'confirm-delete-memo') {
     html = sheet({
       title: tr('删除这条备忘？'), sub: tr('DELETE / 可撤回'),
-      body: '<p class="confirm-copy">' + tr('这条备忘会从猫铃日序移除。删除后可以在提示里撤回一次。') + '</p>',
+      body: '<div class="form-error" data-form-error role="alert"></div>' +
+        '<p class="confirm-copy">' + tr('这条备忘会从猫铃日序移除。删除后可以在提示里撤回一次。') + '</p>',
       footer: btn(tr('取消'), { action: 'close-sheet', variant: 'ghost' }) +
         '<button type="button" class="btn btn-danger" data-action="confirm-delete-memo" data-id="' + esc(ui.sheet.memo.id) + '">' + tr('删除备忘') + '</button>'
     });
@@ -872,14 +866,16 @@ function submitPlan(form) {
       let id;
       if (row && JSON.stringify(row) === ui.sheet.pendingSubmitSnapshot) { app.plans.update(pendingId, values); id = pendingId; }
       else id = app.plans.create(values);
-      draftClearFailed = ui.sheet.objectiveSeed ? false : finishNewDraft('plan', id);
       if (app.store.getStatus().error || app.store.getStatus().persistenceBlocked) {
-        const pending = submittedDrafts.get('plan');
+        // Only new plans can still exist in memory before a successful write.
+        const snapshot = JSON.stringify(state.plans.find(item => item.id === id));
+        if (!ui.sheet.objectiveSeed) pendingPlanDraft = { id, snapshot, revision: draftCache.get('plan').revision };
         ui.sheet.pendingSubmitId = id;
-        ui.sheet.pendingSubmitSnapshot = pending?.snapshot;
+        ui.sheet.pendingSubmitSnapshot = snapshot;
         setFormError(tr('暂未保存到本机，当前输入已保留。请检查存储空间或权限后再次保存。'));
         return;
       }
+      if (!ui.sheet.objectiveSeed) draftClearFailed = finishNewDraft('plan');
     }
     closeSheet({ preserveDraft: false });
     if (form.dataset.mode !== 'edit') {
@@ -902,12 +898,8 @@ function submitMemo(form) {
     if (form.dataset.mode === 'edit') app.memos.update(form.dataset.id, { body, pinned });
     else {
       flushNewDraft();
-      const pendingId = ui.sheet.pendingSubmitId;
-      const row = pendingId && state.memos.find(item => item.id === pendingId);
-      let id;
-      if (row && JSON.stringify(row) === ui.sheet.pendingSubmitSnapshot) { app.memos.update(pendingId, { body, pinned }); id = pendingId; }
-      else id = app.memos.create({ body, pinned });
-      draftClearFailed = finishNewDraft('memo', id);
+      app.memos.create({ body, pinned });
+      draftClearFailed = finishNewDraft('memo');
     }
     closeSheet({ preserveDraft: false });
     if (form.dataset.mode !== 'edit') ui.memoQuery = '';
@@ -2003,13 +1995,10 @@ function onStoreChange(next, nextStatus) {
   state = next;
   status = nextStatus;
   if (changingAppearance) { applyTheme(); return; }
-  if (!nextStatus.error && !nextStatus.persistenceBlocked) {
-    for (const [kind, pending] of submittedDrafts) {
-      if (next[kind === 'plan' ? 'plans' : 'memos'].some(row => row.id === pending.id)) {
-        if (draftCache.get(kind).revision === pending.revision) draftCache.clear(kind);
-        submittedDrafts.delete(kind);
-      }
-    }
+  if (pendingPlanDraft && !nextStatus.error && !nextStatus.persistenceBlocked &&
+      next.plans.some(row => row.id === pendingPlanDraft.id)) {
+    if (draftCache.get('plan').revision === pendingPlanDraft.revision) draftCache.clear('plan');
+    pendingPlanDraft = null;
   }
   applyTheme();
   syncNativeReminders();
@@ -2091,9 +2080,9 @@ function onDocumentClick(event) {
       try {
         const removed = app.memos.remove(id);
         closeSheet();
-        toast(tr('备忘已删除'), async () => { app.memos.restore(removed); render(); });
+        toast(tr('备忘已删除'), contentUndoAction(() => app.memos.restore(removed), tr('已撤回')));
         render();
-      } catch (e) { toast(errorMessage(e)); }
+      } catch (e) { setFormError(errorMessage(e)); }
       break;
     }
     case 'clear-plan-search': ui.planQuery = ''; ui.listLimits = {}; render(); document.getElementById('plan-search')?.focus({ preventScroll: true }); break;
