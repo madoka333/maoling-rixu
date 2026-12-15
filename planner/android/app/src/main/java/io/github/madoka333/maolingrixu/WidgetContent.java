@@ -1,6 +1,7 @@
 package io.github.madoka333.maolingrixu;
 
 import java.util.*;
+import java.util.function.UnaryOperator;
 import org.json.*;
 
 /** Presentation only: never writes task completion or reward balances. */
@@ -11,17 +12,22 @@ final class WidgetContent {
   double fraction;
 
   WidgetContent(JSONObject data, String kind, String selection, String day, long now) {
+    this(data, kind, selection, day, now, UnaryOperator.identity());
+  }
+
+  WidgetContent(JSONObject data, String kind, String selection, String day, long now,
+      UnaryOperator<String> label) {
     this.kind = kind;
     boolean wish = "wish".equals(kind);
-    title = wish ? "给心愿一点进度" : "把日常慢慢做好";
-    detail = wish ? "每次完成，都更近一点" : "照顾自己，从一件小事开始";
-    backLabel = wish ? "写下一个心愿" : "留一点时间给自己";
-    backValue = wish ? "下一份期待" : "今天的小日常";
-    backDetail = wish ? "想买的东西，或想做的事" : "护肤、早起，按自己的节奏";
-    cta = wish ? "添加心愿  +" : "创建日常  +";
+    title = wish ? label.apply("给心愿一点进度") : label.apply("把日常慢慢做好");
+    detail = wish ? label.apply("每次完成，都更近一点") : label.apply("照顾自己，从一件小事开始");
+    backLabel = wish ? label.apply("写下一个心愿") : label.apply("留一点时间给自己");
+    backValue = wish ? label.apply("下一份期待") : label.apply("今天的小日常");
+    backDetail = wish ? label.apply("想买的东西，或想做的事") : label.apply("护肤、早起，按自己的节奏");
+    cta = wish ? label.apply("添加心愿  +") : label.apply("创建日常  +");
     if (!data.optBoolean("enabled")) {
-      detail = "开启后，看见每一次积累";
-      cta = "开启心愿与日常";
+      detail = label.apply("开启后，看见每一次积累");
+      cta = label.apply("开启心愿与日常");
       return;
     }
     try {
@@ -52,8 +58,8 @@ final class WidgetContent {
           }
         choices.addAll(due.values());
         if (!fresh && choices.isEmpty()) {
-          detail = "打开猫铃日序，更新今天的日常";
-          cta = "更新今日日常  ↗";
+          detail = label.apply("打开猫铃日序，更新今天的日常");
+          cta = label.apply("更新今日日常  ↗");
         }
       }
       String wanted =
@@ -65,8 +71,8 @@ final class WidgetContent {
       if (row == null && selection.isEmpty() && !choices.isEmpty()) row = choices.get(0);
       if (row == null) {
         if (!selection.isEmpty()) {
-          detail = wish ? "这个心愿已收好，换一个继续吧" : "今天没有这张表的到期项目";
-          cta = "打开看看  ↗";
+          detail = wish ? label.apply("这个心愿已收好，换一个继续吧") : label.apply("今天没有这张表的到期项目");
+          cta = label.apply("打开看看  ↗");
         }
         return;
       }
@@ -80,26 +86,26 @@ final class WidgetContent {
                     ? "<1"
                     : Long.toString((long) Math.floor(fraction * 100)))
                 + "%";
-        detail = number(earned) + " / " + number(target) + " 分";
-        backLabel = earned >= target ? "心愿已就绪" : "距离这份期待";
-        backValue = earned >= target ? "可以奖励自己了" : "还差 " + number(target - earned) + " 分";
-        backDetail = earned >= target ? "去记录这份小确幸" : "把今天的一小步，留给喜欢的事";
-        cta = earned >= target ? "去兑现  ↗" : "继续积累  ↗";
+        detail = String.format(Locale.ROOT, label.apply("%1$s / %2$s 分"), number(earned), number(target));
+        backLabel = earned >= target ? label.apply("心愿已就绪") : label.apply("距离这份期待");
+        backValue = earned >= target ? label.apply("可以奖励自己了") : String.format(Locale.ROOT, label.apply("还差 %1$s 分"), number(target - earned));
+        backDetail = earned >= target ? label.apply("去记录这份小确幸") : label.apply("把今天的一小步，留给喜欢的事");
+        cta = earned >= target ? label.apply("去兑现  ↗") : label.apply("继续积累  ↗");
         String status = row.optString("status", "active");
         if ("achieved".equals(status)) {
-          backLabel = "心愿已达成";
-          backValue = "好好庆祝这一步";
-          cta = "记录心愿实现  ↗";
+          backLabel = label.apply("心愿已达成");
+          backValue = label.apply("好好庆祝这一步");
+          cta = label.apply("记录心愿实现  ↗");
         }
         if ("claimed".equals(status) || "archived".equals(status)) {
-          backLabel = "心愿已实现";
-          backValue = "下一份期待，从 0 开始";
-          backDetail = "这份积累已收进历史";
-          cta = "开启下个心愿  ↗";
+          backLabel = label.apply("心愿已实现");
+          backValue = label.apply("下一份期待，从 0 开始");
+          backDetail = label.apply("这份积累已收进历史");
+          cta = label.apply("开启下个心愿  ↗");
         }
         if ("paused".equals(status)) {
-          backLabel = "积累暂时休息一下";
-          cta = "打开当前心愿  ↗";
+          backLabel = label.apply("积累暂时休息一下");
+          cta = label.apply("打开当前心愿  ↗");
         }
       } else {
         int done = row.getInt("done"),
@@ -109,15 +115,15 @@ final class WidgetContent {
         value = done + "/" + total;
         detail =
             remaining == 0
-                ? (done == total ? "今天也照顾好自己了" : "今天的流程已结束")
-                : "还有 " + remaining + " 件小事";
-        backLabel = remaining == 0 ? "给今天一个小小的赞" : "接下来";
-        backValue = remaining == 0 ? "今天，辛苦啦" : row.getString("nextTitle");
-        backDetail = remaining == 0 ? "明天继续，按自己的节奏" : "进入应用确认完成";
-        cta = remaining == 0 ? "回看今日  ↗" : "开始日常  ↗";
+                ? (done == total ? label.apply("今天也照顾好自己了") : label.apply("今天的流程已结束"))
+                : String.format(Locale.ROOT, label.apply("还有 %1$d 件小事"), remaining);
+        backLabel = remaining == 0 ? label.apply("给今天一个小小的赞") : label.apply("接下来");
+        backValue = remaining == 0 ? label.apply("今天，辛苦啦") : row.getString("nextTitle");
+        backDetail = remaining == 0 ? label.apply("明天继续，按自己的节奏") : label.apply("进入应用确认完成");
+        cta = remaining == 0 ? label.apply("回看今日  ↗") : label.apply("开始日常  ↗");
       }
     } catch (Exception ignored) {
-      detail = "打开猫铃日序，更新桌面内容";
+      detail = label.apply("打开猫铃日序，更新桌面内容");
     }
   }
 

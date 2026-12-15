@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from './errors.js';
 
 const prefix = 'rxk1:';
@@ -6,9 +7,9 @@ export const keyLimit = value => protectedKey(value) ? 5600 : 4096;
 
 export function chatEndpoint(base) {
   const clean = base.replace(/\/+$/, '');
-  assert(clean, '请先配置 AI 服务地址', 'NOT_CONFIGURED');
+  assert(clean, tr('请先配置 AI 服务地址'), 'NOT_CONFIGURED');
   const url = clean.endsWith('/chat/completions') ? clean : clean + '/chat/completions';
-  assert(url.length <= 2048, '服务完整地址过长');
+  assert(url.length <= 2048, tr('服务完整地址过长'));
   return url;
 }
 
@@ -24,7 +25,7 @@ export function protectSettings(settings, host = globalThis) {
   try { sealed = native?.protectApiKey?.(url, key); }
   catch { /* Do not propagate provider or platform details into UI. */ }
   assert(typeof sealed === 'string' && /^rxk1:[a-zA-Z0-9_-]{39,5595}$/.test(sealed),
-    '设备无法加密密钥，本次设置未保存。请重试，或清空密钥后继续离线使用。', 'KEY_PROTECTION');
+    tr('设备无法加密密钥，本次设置未保存。请重试，或清空密钥后继续离线使用。'), 'KEY_PROTECTION');
   return { ...settings, apiKey: sealed };
 }
 

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { addDays, localDate } from '../core/date.js';
 import { rewardTotal } from '../domain/rewards.js';
 import { buildOccurrence } from '../domain/routines.js';
@@ -11,7 +12,7 @@ export function lifeProjection(state, now = new Date(), reminderEnabled = false)
       const o = buildOccurrence(life, r, day); if (!o) return [];
       return [{ id: r.id, title: o.title, date: day, startAt: o.startAt, endAt: o.endAt, notify: Boolean(r.start), total: o.items.length,
         done: o.items.filter(i => i.status === 'done').length, remaining: o.items.filter(i => i.status === 'todo').length,
-        nextTitle: o.items.find(i => i.status === 'todo')?.title ?? '今日流程已结束' }];
+        nextTitle: o.items.find(i => i.status === 'todo')?.title ?? tr('今日流程已结束') }];
     }) : [] });
   }
   return { version: 1, enabled: life.enabled, reminderEnabled, generatedAt: +now, day: date, primaryRewardId: life.primaryRewardId,
@@ -31,9 +32,9 @@ export function createLifeNative({ getState, navigate, toast, native = () => glo
       const bridge = native();
       if (typeof bridge?.syncLifeProjection !== 'function') return;
       const result = JSON.parse(bridge.syncLifeProjection(JSON.stringify(payload)));
-      if (!result.ok) throw Error(result.error || '同步失败');
+      if (!result.ok) throw Error(result.error || tr('同步失败'));
       previous = signature;
-    } catch (e) { if (!busy) toast('桌面摘要未更新：' + e.message); }
+    } catch (e) { if (!busy) toast(tr('桌面摘要未更新：') + e.message); }
   }
   async function check() {
     if (!enabled() || !getState()?.life.enabled || globalThis.document?.hidden || globalThis.document?.querySelector('dialog[open]') || busy) return;
@@ -45,11 +46,11 @@ export function createLifeNative({ getState, navigate, toast, native = () => glo
     busy = true;
     try {
       const dialog = document.createElement('dialog'); dialog.className = 'panel';
-      const heading = document.createElement('h2'); heading.textContent = '到日常时间了';
-      const title = document.createElement('p'); title.textContent = due.title + ' · ' + due.remaining + ' 项待做';
+      const heading = document.createElement('h2'); heading.textContent = tr('到日常时间了');
+      const title = document.createElement('p'); title.textContent = due.title + ' · ' + due.remaining + ' ' + tr('项待做');
       dialog.append(heading, title);
       await new Promise(resolve => {
-        for (const [label, open] of [['开始日常', true], ['稍后 10 分钟', false], ['今天略过提醒', null]]) {
+        for (const [label, open] of [[tr('开始日常'), true], [tr('稍后 10 分钟'), false], [tr('今天略过提醒'), null]]) {
           const button = document.createElement('button'); button.className = 'btn'; button.textContent = label;
           button.onclick = () => {
             if (open === false) { setTimeout(() => { seen.delete(key); void check(); }, 600000); try { native()?.snoozeLifeReminder?.(key); } catch { /* fallback */ } }
@@ -67,7 +68,7 @@ export function createLifeNative({ getState, navigate, toast, native = () => glo
   return { sync, check, enabled,
     toggle() {
       const value = !enabled(); storage().setItem(LIFE_REMINDERS_KEY, String(value));
-      if (value) { const result = native()?.requestReminderPermission?.(); if (!result) toast('已开启前台提醒；网页关闭后不能提醒'); }
+      if (value) { const result = native()?.requestReminderPermission?.(); if (!result) toast(tr('已开启前台提醒；网页关闭后不能提醒')); }
       previous = ''; sync(); void check(); return value;
     },
     reset() { previous = ''; seen.clear(); try { native()?.resetLifeReminders?.(); } catch { /* older bridge */ } sync(); }

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert, text } from '../core/errors.js';
 import { validDate } from '../core/date.js';
 import { id } from '../core/id.js';
@@ -13,10 +14,10 @@ const stamp = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX
 const cleanId = value => typeof value === 'string' && ID_RE.test(value);
 const cleanSource = value => typeof value === 'string' && SOURCE_RE.test(value);
 const dueDateOf = value => {
-  assert(value == null || value === '' || validDate(value), '目标截止日期无效');
+  assert(value == null || value === '' || validDate(value), tr('目标截止日期无效'));
   return value == null || value === '' ? null : value;
 };
-const noteOf = value => text(value ?? '', 1000, '说明', true);
+const noteOf = value => text(value ?? '', 1000, tr('说明'), true);
 const sameRef = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 export function objectiveDefaults() {
@@ -31,12 +32,12 @@ function effectiveRef(state, plan) {
 }
 
 function normalizeRef(state, ref) {
-  assert(ref && typeof ref === 'object' && !Array.isArray(ref), '目标归属无效');
-  assert(cleanId(ref.goalId) && cleanId(ref.childId), '目标归属无效');
+  assert(ref && typeof ref === 'object' && !Array.isArray(ref), tr('目标归属无效'));
+  assert(cleanId(ref.goalId) && cleanId(ref.childId), tr('目标归属无效'));
   const goal = state.objectives?.goals?.find(goal => goal.id === ref.goalId);
-  assert(goal, '目标不存在');
-  assert(goal.status !== 'archived', '已归档目标不能关联计划');
-  assert(goal.children.some(child => child.id === ref.childId), '小目标不存在');
+  assert(goal, tr('目标不存在'));
+  assert(goal.status !== 'archived', tr('已归档目标不能关联计划'));
+  assert(goal.children.some(child => child.id === ref.childId), tr('小目标不存在'));
   return { goalId: ref.goalId, childId: ref.childId };
 }
 
@@ -84,33 +85,33 @@ export function objectiveProgress(objectives, goalId) {
 
 export function validateObjectives(raw) {
   if (raw == null) return objectiveDefaults();
-  assert(typeof raw === 'object' && !Array.isArray(raw), '目标数据无效');
+  assert(typeof raw === 'object' && !Array.isArray(raw), tr('目标数据无效'));
   const rawGoals = raw.goals ?? [];
   const rawEfforts = raw.efforts ?? [];
-  assert(Array.isArray(rawGoals) && rawGoals.length <= 200, '目标不能超过 200 个');
-  assert(Array.isArray(rawEfforts) && rawEfforts.length <= 20000, '投入记录不能超过 20000 条');
+  assert(Array.isArray(rawGoals) && rawGoals.length <= 200, tr('目标不能超过 200 个'));
+  assert(Array.isArray(rawEfforts) && rawEfforts.length <= 20000, tr('投入记录不能超过 20000 条'));
   const ids = new Set();
   const goals = rawGoals.map(goal => {
-    assert(goal && typeof goal === 'object' && !Array.isArray(goal), '目标无效');
-    assert(cleanId(goal.id) && !ids.has(goal.id), '目标 ID 无效或重复');
+    assert(goal && typeof goal === 'object' && !Array.isArray(goal), tr('目标无效'));
+    assert(cleanId(goal.id) && !ids.has(goal.id), tr('目标 ID 无效或重复'));
     ids.add(goal.id);
     const metric = goal.metric;
     const status = goal.status;
-    assert(METRICS.includes(metric), '计量方式无效');
-    assert(STATUSES.includes(status), '目标状态无效');
-    assert(stamp(goal.createdAt) && stamp(goal.updatedAt), '目标时间戳无效');
+    assert(METRICS.includes(metric), tr('计量方式无效'));
+    assert(STATUSES.includes(status), tr('目标状态无效'));
+    assert(stamp(goal.createdAt) && stamp(goal.updatedAt), tr('目标时间戳无效'));
     const rawChildren = goal.children ?? [];
-    assert(Array.isArray(rawChildren) && rawChildren.length <= 100, '每个目标的小目标不能超过 100 个');
+    assert(Array.isArray(rawChildren) && rawChildren.length <= 100, tr('每个目标的小目标不能超过 100 个'));
     const children = rawChildren.map(child => {
-      assert(child && typeof child === 'object' && !Array.isArray(child), '小目标无效');
-      assert(cleanId(child.id) && !ids.has(child.id), '小目标 ID 无效或重复');
+      assert(child && typeof child === 'object' && !Array.isArray(child), tr('小目标无效'));
+      assert(cleanId(child.id) && !ids.has(child.id), tr('小目标 ID 无效或重复'));
       ids.add(child.id);
       assert(Number.isSafeInteger(child.target) && child.target >= 1 && child.target <= 1_000_000,
-        '小目标额度应为 1–1000000 的整数');
-      assert(stamp(child.createdAt) && stamp(child.updatedAt), '小目标时间戳无效');
+        tr('小目标额度应为 1–1000000 的整数'));
+      assert(stamp(child.createdAt) && stamp(child.updatedAt), tr('小目标时间戳无效'));
       return {
         id: child.id,
-        title: text(child.title, 80, '小目标名称'),
+        title: text(child.title, 80, tr('小目标名称')),
         note: noteOf(child.note),
         target: child.target,
         createdAt: child.createdAt,
@@ -119,7 +120,7 @@ export function validateObjectives(raw) {
     });
     return {
       id: goal.id,
-      title: text(goal.title, 80, '目标名称'),
+      title: text(goal.title, 80, tr('目标名称')),
       note: noteOf(goal.note),
       metric,
       dueDate: dueDateOf(goal.dueDate),
@@ -131,21 +132,21 @@ export function validateObjectives(raw) {
   });
   const goalsById = new Map(goals.map(goal => [goal.id, goal]));
   const efforts = rawEfforts.map(effort => {
-    assert(effort && typeof effort === 'object' && !Array.isArray(effort), '投入记录无效');
-    assert(cleanId(effort.id) && !ids.has(effort.id), '投入记录 ID 无效或重复');
+    assert(effort && typeof effort === 'object' && !Array.isArray(effort), tr('投入记录无效'));
+    assert(cleanId(effort.id) && !ids.has(effort.id), tr('投入记录 ID 无效或重复'));
     ids.add(effort.id);
     const goal = goalsById.get(effort.goalId);
-    assert(goal, '投入记录关联的目标不存在');
-    assert(goal.children.some(child => child.id === effort.childId), '投入记录关联的小目标不存在');
-    assert(effort.metric === goal.metric, '投入记录计量方式与目标不一致');
-    assert(typeof effort.active === 'boolean', '投入记录状态无效');
-    assert(Number.isSafeInteger(effort.units) && effort.units > 0, '投入量应为正整数');
+    assert(goal, tr('投入记录关联的目标不存在'));
+    assert(goal.children.some(child => child.id === effort.childId), tr('投入记录关联的小目标不存在'));
+    assert(effort.metric === goal.metric, tr('投入记录计量方式与目标不一致'));
+    assert(typeof effort.active === 'boolean', tr('投入记录状态无效'));
+    assert(Number.isSafeInteger(effort.units) && effort.units > 0, tr('投入量应为正整数'));
     assert(goal.metric === 'minutes' ? effort.units <= 1440 : effort.units <= 100000,
-      goal.metric === 'minutes' ? '单次投入不能超过 1440 分钟' : '单次投入不能超过 100000 次');
-    assert(cleanSource(effort.planId), '投入记录的计划来源无效');
-    assert(cleanSource(effort.sourceId), '投入记录的奖励来源无效');
-    assert(effort.occurrenceDate == null || validDate(effort.occurrenceDate), '投入发生日期无效');
-    assert(stamp(effort.at) && stamp(effort.updatedAt), '投入记录时间戳无效');
+      goal.metric === 'minutes' ? tr('单次投入不能超过 1440 分钟') : tr('单次投入不能超过 100000 次'));
+    assert(cleanSource(effort.planId), tr('投入记录的计划来源无效'));
+    assert(cleanSource(effort.sourceId), tr('投入记录的奖励来源无效'));
+    assert(effort.occurrenceDate == null || validDate(effort.occurrenceDate), tr('投入发生日期无效'));
+    assert(stamp(effort.at) && stamp(effort.updatedAt), tr('投入记录时间戳无效'));
     return {
       id: effort.id,
       goalId: effort.goalId,
@@ -159,17 +160,17 @@ export function validateObjectives(raw) {
       at: effort.at,
       updatedAt: effort.updatedAt,
       metric: effort.metric,
-      planTitle: text(effort.planTitle, 80, '计划标题'),
-      goalTitle: text(effort.goalTitle, 80, '目标标题'),
-      childTitle: text(effort.childTitle, 80, '小目标标题')
+      planTitle: text(effort.planTitle, 80, tr('计划标题')),
+      goalTitle: text(effort.goalTitle, 80, tr('目标标题')),
+      childTitle: text(effort.childTitle, 80, tr('小目标标题'))
     };
   });
   const primaryId = raw.primaryId ?? null;
   if (primaryId != null) {
-    assert(cleanId(primaryId), '主目标 ID 无效');
+    assert(cleanId(primaryId), tr('主目标 ID 无效'));
     const primary = goalsById.get(primaryId);
-    assert(primary, '主目标不存在');
-    assert(primary.status !== 'archived', '已归档目标不能设为主目标');
+    assert(primary, tr('主目标不存在'));
+    assert(primary.status !== 'archived', tr('已归档目标不能设为主目标'));
   }
   return { primaryId, goals, efforts };
 }
@@ -204,32 +205,32 @@ export function effortContext(state, plan, date) {
 }
 
 export function addEffortToState(state, plan, date, input, now) {
-  assert(state && typeof state === 'object', '目标数据无效');
+  assert(state && typeof state === 'object', tr('目标数据无效'));
   const units = input?.units;
   if (units === 0) return null;
-  assert(Number.isSafeInteger(units) && units > 0, '投入量应为正整数');
-  assert(typeof input?.requestId === 'string' && TOKEN_RE.test(input.requestId), '确认标识无效');
+  assert(Number.isSafeInteger(units) && units > 0, tr('投入量应为正整数'));
+  assert(typeof input?.requestId === 'string' && TOKEN_RE.test(input.requestId), tr('确认标识无效'));
   if (state.objectives == null) state.objectives = objectiveDefaults();
   const efforts = state.objectives.efforts;
   const effortId = `oe_${input.requestId}`;
   const existing = efforts.find(effort => effort.id === effortId);
   if (existing) {
-    assert(existing.active, '这次投入已撤销，不能重放');
+    assert(existing.active, tr('这次投入已撤销，不能重放'));
     assert(existing.sourceId === planRewardSource(plan) && existing.occurrenceDate === (planRewardDate(plan, date) ?? null)
-      && existing.goalId === input.goalId && existing.childId === input.childId, '确认标识已用于其他投入，请重新打开记录');
+      && existing.goalId === input.goalId && existing.childId === input.childId, tr('确认标识已用于其他投入，请重新打开记录'));
     return existing.id;
   }
   const context = effortContext(state, plan, date);
-  assert(context, '计划尚未关联目标，不能记录投入');
-  assert(context.canRecord, '目标已暂停或归档，不能记录新的投入');
-  assert(efforts.length < 20000, '投入记录不能超过 20000 条');
+  assert(context, tr('计划尚未关联目标，不能记录投入'));
+  assert(context.canRecord, tr('目标已暂停或归档，不能记录新的投入'));
+  assert(efforts.length < 20000, tr('投入记录不能超过 20000 条'));
   const goalId = input.goalId;
   const childId = input.childId;
-  assert(goalId === context.ref.goalId && childId === context.ref.childId, '目标归属已变化，请重新选择');
+  assert(goalId === context.ref.goalId && childId === context.ref.childId, tr('目标归属已变化，请重新选择'));
   assert(context.goal.metric === 'minutes' ? units <= 1440 : units <= 100000,
-    context.goal.metric === 'minutes' ? '单次投入不能超过 1440 分钟' : '单次投入不能超过 100000 次');
+    context.goal.metric === 'minutes' ? tr('单次投入不能超过 1440 分钟') : tr('单次投入不能超过 100000 次'));
   const at = now ?? Date.now();
-  assert(stamp(at), '投入时间无效');
+  assert(stamp(at), tr('投入时间无效'));
   const effort = {
     id: effortId,
     goalId,
@@ -243,9 +244,9 @@ export function addEffortToState(state, plan, date, input, now) {
     at,
     updatedAt: at,
     metric: context.goal.metric,
-    planTitle: text(plan.title, 80, '计划标题'),
-    goalTitle: text(context.goal.title, 80, '目标标题'),
-    childTitle: text(context.child.title, 80, '小目标标题')
+    planTitle: text(plan.title, 80, tr('计划标题')),
+    goalTitle: text(context.goal.title, 80, tr('目标标题')),
+    childTitle: text(context.child.title, 80, tr('小目标标题'))
   };
   efforts.push(effort);
   return effort.id;
@@ -255,30 +256,30 @@ export function createObjectives(store, clock = Date.now) {
   const update = fn => store.update(fn, { requirePersist: true });
   const now = () => {
     const value = clock();
-    assert(stamp(value), '当前时间无效');
+    assert(stamp(value), tr('当前时间无效'));
     return value;
   };
   const objectivesOf = state => (state.objectives ??= objectiveDefaults());
   const goalOf = (state, goalId, code = 'VALIDATION') => {
     const goal = objectivesOf(state).goals.find(goal => goal.id === goalId);
-    assert(goal, '目标不存在', code);
+    assert(goal, tr('目标不存在'), code);
     return goal;
   };
   return {
     saveGoal(input, goalId = null) {
-      assert(input && typeof input === 'object' && !Array.isArray(input), '目标无效');
+      assert(input && typeof input === 'object' && !Array.isArray(input), tr('目标无效'));
       let result;
       update(state => {
         const objectives = objectivesOf(state), at = now();
         const existing = goalId == null ? null : objectives.goals.find(goal => goal.id === goalId);
-        assert(goalId == null || existing, '目标不存在');
-        const title = text(input.title ?? existing?.title, 80, '目标名称');
+        assert(goalId == null || existing, tr('目标不存在'));
+        const title = text(input.title ?? existing?.title, 80, tr('目标名称'));
         const note = noteOf(input.note ?? existing?.note);
         const metric = input.metric ?? existing?.metric ?? 'minutes';
-        assert(METRICS.includes(metric), '计量方式无效');
+        assert(METRICS.includes(metric), tr('计量方式无效'));
         const dueDate = Object.hasOwn(input, 'dueDate') ? dueDateOf(input.dueDate) : existing?.dueDate ?? null;
         if (!existing) {
-          assert(objectives.goals.length < 200, '目标不能超过 200 个');
+          assert(objectives.goals.length < 200, tr('目标不能超过 200 个'));
           const goal = {
             id: id('og'), title, note, metric, dueDate, status: 'active',
             createdAt: at, updatedAt: at, children: []
@@ -290,7 +291,7 @@ export function createObjectives(store, clock = Date.now) {
         }
         if (metric !== existing.metric) {
           assert(existing.children.length === 0 && !objectives.efforts.some(effort => effort.goalId === existing.id),
-            '已有小目标或投入记录，不能修改计量方式');
+            tr('已有小目标或投入记录，不能修改计量方式'));
         }
         Object.assign(existing, { title, note, metric, dueDate, updatedAt: at });
         result = existing.id;
@@ -298,19 +299,19 @@ export function createObjectives(store, clock = Date.now) {
       return result;
     },
     saveChild(goalId, input, childId = null) {
-      assert(input && typeof input === 'object' && !Array.isArray(input), '小目标无效');
+      assert(input && typeof input === 'object' && !Array.isArray(input), tr('小目标无效'));
       let result;
       update(state => {
         const goal = goalOf(state, goalId), at = now();
         const existing = childId == null ? null : goal.children.find(child => child.id === childId);
-        assert(childId == null || existing, '小目标不存在');
-        const title = text(input.title ?? existing?.title, 80, '小目标名称');
+        assert(childId == null || existing, tr('小目标不存在'));
+        const title = text(input.title ?? existing?.title, 80, tr('小目标名称'));
         const note = noteOf(input.note ?? existing?.note);
         const target = input.target ?? existing?.target;
         assert(Number.isSafeInteger(target) && target >= 1 && target <= 1_000_000,
-          '小目标额度应为 1–1000000 的整数');
+          tr('小目标额度应为 1–1000000 的整数'));
         if (!existing) {
-          assert(goal.children.length < 100, '每个目标的小目标不能超过 100 个');
+          assert(goal.children.length < 100, tr('每个目标的小目标不能超过 100 个'));
           const child = { id: id('oc'), title, note, target, createdAt: at, updatedAt: at };
           goal.children.push(child);
           result = child.id;
@@ -327,21 +328,21 @@ export function createObjectives(store, clock = Date.now) {
       update(state => {
         const goal = goalOf(state, goalId), at = now();
         const index = goal.children.findIndex(child => child.id === childId);
-        assert(index >= 0, '小目标不存在');
+        assert(index >= 0, tr('小目标不存在'));
         const objectives = objectivesOf(state);
         assert(!objectives.efforts.some(effort => effort.goalId === goalId && effort.childId === childId),
-          '这个小目标已有投入记录，不能删除');
+          tr('这个小目标已有投入记录，不能删除'));
         assert(!(state.plans ?? []).some(plan => {
           const ref = effectiveRef(state, plan);
           return ref?.goalId === goalId && ref?.childId === childId;
-        }), '这个小目标已关联计划，不能删除');
+        }), tr('这个小目标已关联计划，不能删除'));
         [result] = goal.children.splice(index, 1);
         goal.updatedAt = at;
       });
       return result;
     },
     status(goalId, status) {
-      assert(STATUSES.includes(status), '目标状态无效');
+      assert(STATUSES.includes(status), tr('目标状态无效'));
       let result;
       update(state => {
         const objectives = objectivesOf(state), goal = goalOf(state, goalId), at = now();
@@ -364,7 +365,7 @@ export function createObjectives(store, clock = Date.now) {
           return;
         }
         const goal = goalOf(state, goalId);
-        assert(goal.status !== 'archived', '已归档目标不能设为主目标');
+        assert(goal.status !== 'archived', tr('已归档目标不能设为主目标'));
         objectives.primaryId = goal.id;
         result = goal.id;
       });
@@ -375,7 +376,7 @@ export function createObjectives(store, clock = Date.now) {
       update(state => {
         const at = now(), plans = state.plans ?? [];
         const target = plans.find(plan => plan.id === planId);
-        assert(target, '计划已不存在', 'NOT_FOUND');
+        assert(target, tr('计划已不存在'), 'NOT_FOUND');
         const root = target.sourceGoalId ? plans.find(plan => plan.id === target.sourceGoalId) ?? target : target;
         const series = plans.filter(plan => plan.id === root.id || plan.sourceGoalId === root.id);
         const normalized = ref == null ? null : normalizeRef(state, ref);
@@ -383,7 +384,7 @@ export function createObjectives(store, clock = Date.now) {
         if (!sameRef(current, normalized)) {
           const sources = new Set(series.map(planRewardSource));
           assert(!objectivesOf(state).efforts.some(effort => sources.has(effort.sourceId)),
-            '已有投入记录，不能更换目标归属');
+            tr('已有投入记录，不能更换目标归属'));
         }
         for (const plan of series) {
           if (normalized) plan.objectiveRef = { ...normalized };
@@ -399,13 +400,13 @@ export function createObjectives(store, clock = Date.now) {
       update(state => {
         const plans = state.plans ?? [];
         const plan = plans.find(plan => plan.id === planId);
-        assert(plan, '计划已不存在', 'NOT_FOUND');
+        assert(plan, tr('计划已不存在'), 'NOT_FOUND');
         if (input?.units === 0) {
           result = null;
           return;
         }
         const context = effortContext(state, plan, date);
-        assert(context, '计划尚未关联目标，不能记录投入');
+        assert(context, tr('计划尚未关联目标，不能记录投入'));
         result = addEffortToState(state, plan, date, {
           ...input,
           goalId: input.goalId ?? context.ref.goalId,
@@ -419,11 +420,11 @@ export function createObjectives(store, clock = Date.now) {
       update(state => {
         const objectives = objectivesOf(state), at = now();
         const effort = objectives.efforts.find(effort => effort.id === effortId);
-        assert(effort, '投入记录不存在');
+        assert(effort, tr('投入记录不存在'));
         if (patch.units !== undefined) {
-          assert(Number.isSafeInteger(patch.units) && patch.units > 0, '投入量应为正整数');
+          assert(Number.isSafeInteger(patch.units) && patch.units > 0, tr('投入量应为正整数'));
           assert(effort.metric === 'minutes' ? patch.units <= 1440 : patch.units <= 100000,
-            effort.metric === 'minutes' ? '单次投入不能超过 1440 分钟' : '单次投入不能超过 100000 次');
+            effort.metric === 'minutes' ? tr('单次投入不能超过 1440 分钟') : tr('单次投入不能超过 100000 次'));
           effort.units = patch.units;
         }
         if (patch.note !== undefined) effort.note = noteOf(patch.note);
@@ -437,7 +438,7 @@ export function createObjectives(store, clock = Date.now) {
       update(state => {
         const objectives = objectivesOf(state), at = now();
         const effort = objectives.efforts.find(effort => effort.id === effortId);
-        assert(effort, '投入记录不存在');
+        assert(effort, tr('投入记录不存在'));
         effort.active = false;
         effort.updatedAt = at;
         result = effort.id;

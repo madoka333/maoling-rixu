@@ -41,8 +41,8 @@ final class PlanReminders {
     }
     static void channel(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "计划提醒", NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("即将开始的未完成计划；时间可能因系统省电策略延迟");
+        NotificationChannel channel = new NotificationChannel(CHANNEL, NativeText.get(context, "计划提醒"), NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription(NativeText.get(context, "即将开始的未完成计划；时间可能因系统省电策略延迟"));
         channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         manager.createNotificationChannel(channel);
     }
@@ -186,8 +186,8 @@ final class PlanReminders {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 PendingIntent click = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 Notification notification = new Notification.Builder(context, CHANNEL)
-                    .setSmallIcon(context.getApplicationInfo().icon).setContentTitle("计划提醒")
-                    .setContentText(row.getString("title") + " · " + row.getString("start") + " 开始")
+                    .setSmallIcon(context.getApplicationInfo().icon).setContentTitle(NativeText.get(context, "计划提醒"))
+                    .setContentText(row.getString("title") + " · " + String.format(java.util.Locale.ROOT, NativeText.get(context, "%1$s 开始"), row.getString("start")))
                     .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(click).build();
                 context.getSystemService(NotificationManager.class).notify(key, 1, notification);
                 remember(context, key);

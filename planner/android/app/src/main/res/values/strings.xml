@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">猫铃日序</string>
-    <string name="overlay_title">猫铃日序 · %1$s</string>
     <string name="widget_cycle_content">切换下一个</string>
     <string name="widget_cycle_wish">切换下一个心愿</string>
     <string name="widget_flip_details">轻点进度，翻面查看详情</string>
@@ -10,4 +9,5 @@
     <string name="widget_wish_header">猫铃日序 · 心愿</string>
     <string name="widget_flip_progress">轻点进度翻面</string>
     <string name="widget_add_wish">添加心愿  +</string>
+    <string name="widget_name">猫铃日序 · 心愿进度</string>
 </resources>

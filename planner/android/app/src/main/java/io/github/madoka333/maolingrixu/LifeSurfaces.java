@@ -57,13 +57,13 @@ final class LifeSurfaces {
                 }
                 safeDays.put(new JSONObject().put("date", date).put("routines", safeRows));
             }
-            if (reminders > 256) return "{\"ok\":false,\"error\":\"日常提醒超过256条，请减少日常清单或关闭部分提醒时间\"}";
+            if (reminders > 256) return "{\"ok\":false,\"error\":" + JSONObject.quote(NativeText.get(c, "日常提醒超过256条，请减少日常清单或关闭部分提醒时间")) + "}";
             clean.put("wishes", safeWishes).put("days", safeDays);
             if (!prefs(c).edit().putString("projection", clean.toString()).commit()) throw new IllegalStateException();
             cancel(c);
             restore(c); LifeWidget.refresh(c);
             return "{\"ok\":true}";
-        } catch (Exception e) { return "{\"ok\":false,\"error\":\"桌面摘要未保存\"}"; }
+        } catch (Exception e) { return "{\"ok\":false,\"error\":" + JSONObject.quote(NativeText.get(c, "桌面摘要未保存")) + "}"; }
     }
     static PendingIntent alarm(Context c, String key) {
         Intent i = new Intent(c, LifeReminderReceiver.class).setAction("io.github.madoka333.maolingrixu.LIFE_REMINDER").setData(Uri.parse("maolingrixu-life://alarm/" + key)).putExtra("key", key);
@@ -118,14 +118,14 @@ final class LifeSurfaces {
         long trigger = Math.max(row.optLong("startAt"), prefs(c).getLong("snooze:" + key, 0));
         if (now < trigger || now > row.optLong("endAt") || now > trigger + 15 * 60000) return;
         NotificationManager manager = c.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, "日常", NotificationManager.IMPORTANCE_HIGH));
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL, NativeText.get(c, "日常"), NotificationManager.IMPORTANCE_HIGH));
         if (!manager.areNotificationsEnabled()) return;
         NotificationChannel channel = manager.getNotificationChannel(CHANNEL);
         if (channel == null || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         try {
             if (LifeOverlay.show(c, key, row.optString("title"))) { ack(c, key); return; }
-            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(c.getApplicationInfo().icon).setContentTitle("到日常时间了")
-                .setContentText(row.optString("title") + " · " + row.optInt("remaining") + " 项待做").setContentIntent(open(c, "routines", row.optString("id")))
+            Notification n = new Notification.Builder(c, CHANNEL).setSmallIcon(c.getApplicationInfo().icon).setContentTitle(NativeText.get(c, "到日常时间了"))
+                .setContentText(row.optString("title") + " · " + String.format(Locale.ROOT, NativeText.get(c, "剩余 %1$d 项"), row.optInt("remaining"))).setContentIntent(open(c, "routines", row.optString("id")))
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build();
             manager.notify(key, 2, n); ackDeliveredOnly(c, key);
         } catch (Exception ignored) { }

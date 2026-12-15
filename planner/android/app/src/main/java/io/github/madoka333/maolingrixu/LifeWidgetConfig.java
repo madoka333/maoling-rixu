@@ -106,17 +106,17 @@ public final class LifeWidgetConfig extends Activity {
     setContentView(root);
     LinearLayout top = new LinearLayout(this);
     top.setGravity(Gravity.CENTER_VERTICAL);
-    TextView brand = text("猫铃日序 / 桌面", 12, muted);
+    TextView brand = text(NativeText.get(this, "猫铃日序 / 桌面"), 12, muted);
     top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-    TextView cancel = text("取消", 14, accent);
+    TextView cancel = text(NativeText.get(this, "取消"), 14, accent);
     cancel.setGravity(Gravity.CENTER);
     cancel.setOnClickListener(v -> finish());
-    top.addView(cancel, new LinearLayout.LayoutParams(dp(56), dp(40)));
+    top.addView(cancel, new LinearLayout.LayoutParams(-2, dp(48)));
     root.addView(top);
-    TextView title = text("桌面上的小确幸", 27, ink);
+    TextView title = text(NativeText.get(this, "桌面上的小确幸"), 27, ink);
     title.setTypeface(null, Typeface.BOLD);
     root.addView(title);
-    TextView intro = text(wish ? "让喜欢的事，有一点点靠近。" : "给日常留一点温柔的秩序。", 14, muted);
+    TextView intro = text(wish ? NativeText.get(this, "让喜欢的事，有一点点靠近。") : NativeText.get(this, "给日常留一点温柔的秩序。"), 14, muted);
     intro.setPadding(0, dp(8), 0, dp(12));
     root.addView(intro);
     ScrollView scroll = new ScrollView(this);
@@ -128,10 +128,10 @@ public final class LifeWidgetConfig extends Activity {
     scroll.addView(body);
     FrameLayout preview = new FrameLayout(this);
     body.addView(preview, new LinearLayout.LayoutParams(-1, dp(190)));
-    heading(body, "卡片外观", "每张组件都可以有自己的颜色。跟随系统会随深浅模式切换。");
+    heading(body, NativeText.get(this, "卡片外观"), NativeText.get(this, "每张组件都可以有自己的颜色。跟随系统会随深浅模式切换。"));
     RadioGroup themes = new RadioGroup(this);
     themes.setOrientation(LinearLayout.HORIZONTAL);
-    String[] themeKeys = {"auto", "light", "dark"}, themeNames = {"跟随系统", "浅色", "深色"};
+    String[] themeKeys = {"auto", "light", "dark"}, themeNames = {NativeText.get(this, "跟随系统"), NativeText.get(this, "浅色"), NativeText.get(this, "深色")};
     Map<Integer, String> themeValues = new HashMap<>();
     for (int i = 0; i < 3; i++) {
       RadioButton b = new RadioButton(this);
@@ -151,20 +151,20 @@ public final class LifeWidgetConfig extends Activity {
     motionBox.setPadding(dp(14), dp(10), dp(14), dp(12));
     motionBox.setBackground(rounded(surface, 18));
     Switch motion = new Switch(this);
-    motion.setText("轻动效");
+    motion.setText(NativeText.get(this, "轻动效"));
     motion.setTextSize(15);
     motion.setTextColor(ink);
     motion.setChecked(prefs.getBoolean("widget-motion:" + widgetId, true));
     motion.setThumbTintList(ColorStateList.valueOf(accent));
     motionBox.addView(motion, new LinearLayout.LayoutParams(-1, dp(42)));
-    motionBox.addView(text("轻点进度翻面看详情；切换内容时轻轻滑动。关闭后直接切换，也尊重系统的动画关闭设置。", 12, muted));
+    motionBox.addView(text(NativeText.get(this, "轻点进度翻面看详情；切换内容时轻轻滑动。关闭后直接切换，也尊重系统的动画关闭设置。"), 12, muted));
     body.addView(motionBox);
-    heading(body, wish ? "显示哪个心愿" : "显示哪张日常清单", "轻点卡片中间查看另一面；底部箭头可切换其他内容。");
+    heading(body, wish ? NativeText.get(this, "显示哪个心愿") : NativeText.get(this, "显示哪张日常清单"), NativeText.get(this, "轻点卡片中间查看另一面；底部箭头可切换其他内容。"));
     WidgetContent content =
         new WidgetContent(
-            LifeSurfaces.data(this), kind, "", LifeSurfaces.day(), System.currentTimeMillis());
+            LifeSurfaces.data(this), kind, "", LifeSurfaces.day(), System.currentTimeMillis(), NativeText.labels(this));
     List<String> labels = new ArrayList<>(), ids = new ArrayList<>();
-    labels.add(wish ? "始终显示当前心愿" : "自动显示今日日常");
+    labels.add(wish ? NativeText.get(this, "始终显示当前心愿") : NativeText.get(this, "自动显示今日日常"));
     ids.add("");
     for (JSONObject row : wish ? Collections.<JSONObject>emptyList() : content.choices) {
       labels.add(row.optString("title"));
@@ -172,7 +172,7 @@ public final class LifeWidgetConfig extends Activity {
     }
     String current = wish ? "" : prefs.getString("widget-item:" + widgetId, "");
     if (!ids.contains(current)) {
-      labels.add("保留当前选择（今日暂无内容）");
+      labels.add(NativeText.get(this, "保留当前选择（今日暂无内容）"));
       ids.add(current);
     }
     RadioGroup choices = new RadioGroup(this);
@@ -205,16 +205,18 @@ public final class LifeWidgetConfig extends Activity {
     themes.setOnCheckedChangeListener((group, checked) -> updatePreview.run());
     choices.setOnCheckedChangeListener((group, checked) -> updatePreview.run());
     updatePreview.run();
-    TextView note = text("完成确认与积分保存会在应用中进行。", 12, muted);
+    TextView note = text(NativeText.get(this, "完成确认与积分保存会在应用中进行。"), 12, muted);
     note.setPadding(0, dp(18), 0, dp(14));
     body.addView(note);
     Button save = new Button(this);
-    save.setText("保存到桌面");
+    save.setText(NativeText.get(this, "保存到桌面"));
     save.setAllCaps(false);
     save.setTextSize(15);
+    save.setMinHeight(dp(52));
+    save.setAllCaps(false);
     save.setTextColor(dark ? Color.parseColor("#202A40") : Color.WHITE);
     save.setBackground(rounded(accent, 18));
-    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, dp(52));
+    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
     sp.topMargin = dp(12);
     root.addView(save, sp);
     save.setOnClickListener(
@@ -230,7 +232,7 @@ public final class LifeWidgetConfig extends Activity {
               .putBoolean("widget-motion:" + widgetId, motion.isChecked())
               .putInt("widget-face:" + widgetId, 0)
               .commit()) {
-            Toast.makeText(this, "未能保存，请重试", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, NativeText.get(this, "未能保存，请重试"), Toast.LENGTH_SHORT).show();
             return;
           }
           LifeWidget.render(this, AppWidgetManager.getInstance(this), widgetId);

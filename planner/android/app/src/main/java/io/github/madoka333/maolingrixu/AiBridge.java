@@ -72,7 +72,7 @@ public final class AiBridge implements AutoCloseable {
         LifeSurfaces.prefs(activity).edit().putBoolean("overlay", enabled).apply();
         return "{\"enabled\":" + enabled + "}";
     }
-    @JavascriptInterface public void testLifeOverlay() { if (!closed) activity.runOnUiThread(() -> LifeOverlay.show(activity, "preview", "日常提示测试（30秒自动关闭）")); }
+    @JavascriptInterface public void testLifeOverlay() { if (!closed) activity.runOnUiThread(() -> LifeOverlay.show(activity, "preview", NativeText.get(activity, "日常提示测试（30秒自动关闭）"))); }
     @JavascriptInterface public void lifeHaptic() {
         if (!closed) activity.runOnUiThread(() -> activity.getWindow().getDecorView().performHapticFeedback(
             android.os.Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.VIRTUAL_KEY));
@@ -121,7 +121,7 @@ public final class AiBridge implements AutoCloseable {
                 throw new IllegalArgumentException();
             workers.execute(() -> execute(requestId, url, headersJson, bodyJson));
         } catch (Exception ignored) {
-            respond(requestId, false, 0, "", "请求无效或网络队列已满，请稍后重试");
+            respond(requestId, false, 0, "", NativeText.get(activity, "请求无效或网络队列已满，请稍后重试"));
         }
     }
 
@@ -137,7 +137,7 @@ public final class AiBridge implements AutoCloseable {
                 if (!authorization.isEmpty()) throw new IllegalArgumentException();
                 try { authorization = DeviceCredentials.bearer(address, headers.getString("credentialEnvelope")); }
                 catch (Exception ignored) {
-                    respond(requestId, false, 0, "", "无法使用此服务的本机密钥，请在设置中清除后重新填写");
+                    respond(requestId, false, 0, "", NativeText.get(activity, "无法使用此服务的本机密钥，请在设置中清除后重新填写"));
                     return;
                 }
             }
@@ -177,7 +177,7 @@ public final class AiBridge implements AutoCloseable {
                 new String(bytes.toByteArray(), StandardCharsets.UTF_8), "");
         } catch (Exception ignored) {
             // Do not log headers, URL credentials, request/response content or provider error bodies.
-            respond(requestId, false, 0, "", "网络请求失败、超时或响应过大，请检查服务");
+            respond(requestId, false, 0, "", NativeText.get(activity, "网络请求失败、超时或响应过大，请检查服务"));
         } finally {
             if (timeout != null) timeout.cancel(false);
             if (connection != null) {
@@ -211,7 +211,7 @@ public final class AiBridge implements AutoCloseable {
         activity.runOnUiThread(() -> {
             boolean ok = false;
             if (!closed) {
-                try { manager.setPrimaryClip(ClipData.newPlainText("猫铃日序", text)); ok = true; }
+                try { manager.setPrimaryClip(ClipData.newPlainText(NativeText.get(activity, "猫铃日序"), text)); ok = true; }
                 catch (Exception ignored) { /* clipboard unavailable */ }
             }
             clipboardResult(requestId, ok);
@@ -224,6 +224,15 @@ public final class AiBridge implements AutoCloseable {
         activity.runOnUiThread(() -> {
             if (!closed && !activity.isFinishing()) webView.evaluateJavascript(script, null);
         });
+    }
+
+    @JavascriptInterface
+    public void setLanguage(String code) {
+        if (!closed && NativeText.select(activity, code)) {
+            activity.runOnUiThread(() -> {
+                if (!closed) LifeWidget.refresh(activity);
+            });
+        }
     }
 
     @JavascriptInterface

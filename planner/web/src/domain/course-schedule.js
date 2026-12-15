@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert } from '../core/errors.js';
 import { validDate, validTime } from '../core/date.js';
 
@@ -17,31 +18,31 @@ export const DEFAULT_COURSE_SCHEDULE = {
 const md = value => /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value);
 function minutes(time) { const [h,m] = time.split(':').map(Number); return h*60+m; }
 function normalizeSeason(rows, label) {
-  assert(Array.isArray(rows) && rows.length > 0 && rows.length <= 20, label + '节次表无效');
+  assert(Array.isArray(rows) && rows.length > 0 && rows.length <= 20, label + ' · ' + tr('节次表无效'));
   const periods = new Set();
   return rows.map(row => {
     const period = Number(row?.period);
-    assert(Number.isInteger(period) && period >= 1 && period <= 20 && !periods.has(period), label + '节次编号无效或重复');
+    assert(Number.isInteger(period) && period >= 1 && period <= 20 && !periods.has(period), label + ' · ' + tr('节次编号无效或重复'));
     periods.add(period);
-    assert(validTime(row.start) && validTime(row.end) && minutes(row.end) > minutes(row.start), label + '第' + period + '节时间无效');
+    assert(validTime(row.start) && validTime(row.end) && minutes(row.end) > minutes(row.start), tr('{0}第{1}节时间无效', label, period));
     return { period, start: row.start, end: row.end };
   }).sort((a,b) => a.period - b.period).map((row, i, sorted) => {
     if (i > 0) assert(minutes(row.start) >= minutes(sorted[i-1].end),
-      label + '第' + sorted[i-1].period + '节与第' + row.period + '节时间重叠或顺序错误');
+      tr('{0}第{1}节与第{2}节时间重叠或顺序错误', label, sorted[i-1].period, row.period));
     return row;
   });
 }
 export function validateCourseSchedule(input) {
   if (input == null) return null;
-  assert(input && typeof input === 'object', '作息配置无效');
+  assert(input && typeof input === 'object', tr('作息配置无效'));
   const mode = input.mode ?? 'auto';
-  assert(['auto','winter','summer'].includes(mode), '作息模式无效');
-  assert(md(input.summerStart ?? '') && md(input.winterStart ?? ''), '季节分界日无效');
+  assert(['auto','winter','summer'].includes(mode), tr('作息模式无效'));
+  assert(md(input.summerStart ?? '') && md(input.winterStart ?? ''), tr('季节分界日无效'));
   return { mode, summerStart: input.summerStart, winterStart: input.winterStart,
-    winter: normalizeSeason(input.winter), summer: normalizeSeason(input.summer) };
+    winter: normalizeSeason(input.winter, tr('冬季')), summer: normalizeSeason(input.summer, tr('夏季')) };
 }
 export function seasonForDate(date, schedule) {
-  assert(validDate(date), '日期无效');
+  assert(validDate(date), tr('日期无效'));
   if (!schedule) return null;
   if (schedule.mode === 'winter' || schedule.mode === 'summer') return schedule.mode;
   const day = date.slice(5);
@@ -79,5 +80,5 @@ export function resolveCourseTimes(course, date, schedule) {
 export function periodsLabel(periods) {
   const sorted = [...new Set((periods || []).map(Number))].sort((a,b) => a-b);
   if (!sorted.length) return '';
-  return '第 ' + sorted.join(',') + ' 节';
+  return tr('第 {0} 节', sorted.join(','));
 }

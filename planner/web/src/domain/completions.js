@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { addEffortToState } from './objectives.js';
 import { assert } from '../core/errors.js';
 import { id } from '../core/id.js';
@@ -15,7 +16,7 @@ export function settlePlan(state, plan, done, date, now, award = null) {
   const token = award?.requestId;
   const key = token ? completionKey('plan', sourceId, occurrenceDate) + ':' + token : null;
   const retried = key && rows.find(c => c.id === key);
-  if (done && retried) { assert(retried.active, '这次确认已撤销，请重新打开完成弹窗'); return retried; }
+  if (done && retried) { assert(retried.active, tr('这次确认已撤销，请重新打开完成弹窗')); return retried; }
   const active = rows.find(c => c.active);
   if (!done) {
     if (!active) return;
@@ -26,19 +27,19 @@ export function settlePlan(state, plan, done, date, now, award = null) {
   }
   if (active) return active; // Parent/child, double submit and repeated confirmations share one occurrence.
   const units = award?.units ?? 0;
-  assert(Number.isSafeInteger(units) && units >= 0 && units <= 10_000_000, '本次积分应为 0–100000 分，最多两位小数');
-  assert(token == null || typeof token === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(token), '确认标识无效');
+  assert(Number.isSafeInteger(units) && units >= 0 && units <= 10_000_000, tr('本次积分应为 0–100000 分，最多两位小数'));
+  assert(token == null || typeof token === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(token), tr('确认标识无效'));
   const reward = currentReward(life);
   if (units) {
-    assert(life.enabled && reward?.status === 'active', '当前心愿不可加分，请填 0 分仅完成计划，或先设置、恢复心愿');
-    assert(award.rewardId === reward.id, '当前心愿已变化，请重新确认积分归属');
+    assert(life.enabled && reward?.status === 'active', tr('当前心愿不可加分，请填 0 分仅完成计划，或先设置、恢复心愿'));
+    assert(award.rewardId === reward.id, tr('当前心愿已变化，请重新确认积分归属'));
   }
   const eventId = token ?? id('pc');
   const rule = units ? { rewardId: reward.id, baseUnits: units, mode: 'none', start: null, end: null, early: null, anchorDate: null } : null;
   const c = { id: completionKey('plan', sourceId, occurrenceDate) + ':' + eventId, kind: 'plan', sourceId, date: occurrenceDate,
     eventId, title: plan.title, active: true, rule, units, recordedAt: now };
   if (award?.effort != null) {
-    assert(Number.isSafeInteger(award.effort.units) && award.effort.units >= 0, '本次投入应为非负整数');
+    assert(Number.isSafeInteger(award.effort.units) && award.effort.units >= 0, tr('本次投入应为非负整数'));
     if (award.effort.units > 0) addEffortToState(state, plan, date, { ...award.effort, requestId: 'done_' + eventId }, now);
   }
   life.completions.push(c);

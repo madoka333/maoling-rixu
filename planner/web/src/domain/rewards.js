@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert, text } from '../core/errors.js';
 import { id } from '../core/id.js';
 import { localDate, addDays } from '../core/date.js';
@@ -15,7 +16,7 @@ export function score(rule, date, now, backfill = false) {
   const at = (day, time) => +new Date(`${day}T${time}:00`);
   const start = rule.mode === 'window' ? at(date, rule.start) : null;
   const end = at(rule.mode === 'window' && rule.end < rule.start ? addDays(date, 1) : date, rule.end);
-  assert(start == null || now >= start, '还没到奖励时间窗口，暂不能完成');
+  assert(start == null || now >= start, tr('还没到奖励时间窗口，暂不能完成'));
   const inNightWindow = rule.mode === 'window' && start != null && now >= start && now <= end;
   const multiplier = now > end ? 50 : (!backfill || inNightWindow) && (rule.mode === 'window' || rule.early && now <= at(date, rule.early)) ? 150 : 100;
   return Math.floor(rule.baseUnits * multiplier / 100);
@@ -37,7 +38,7 @@ export function settle(life, { kind, sourceId, date = null, title, done, now, ru
     let rule = life.enabled ? (snapshot !== undefined ? snapshot : frozen ? frozen.rule : life.policies.find(p => p.kind === kind && p.sourceId === sourceId)?.rule ?? null) : null;
     if (rule) {
       const reward = currentReward(life);
-      assert(reward?.status === 'active', '心愿已达成或尚未设置，请先修改心愿或开启下一个心愿');
+      assert(reward?.status === 'active', tr('心愿已达成或尚未设置，请先修改心愿或开启下一个心愿'));
       // Future awards always go to the sole current wish, not an old policy target.
       rule = { ...structuredClone(rule), rewardId: reward.id };
     }
@@ -49,7 +50,7 @@ export function settle(life, { kind, sourceId, date = null, title, done, now, ru
     const reward = life.rewards.find(r => r.id === resolveRewardId(life, c.rule.rewardId));
     // Restoring an existing fact credits its original wish and original amount only.
     // A new wish must never receive this historical correction.
-    assert(reward && reward.status !== 'paused', '这次奖励所属心愿已暂停，请先恢复心愿');
+    assert(reward && reward.status !== 'paused', tr('这次奖励所属心愿已暂停，请先恢复心愿'));
   }
   c.active = done;
   if (c.units) life.entries.push({ id: id('re'), completionId: key, rewardId: c.rule.rewardId, units: done ? c.units : -c.units, at: now });
@@ -62,14 +63,14 @@ export function createRewards(store, clock = Date.now) {
     freeze() { /* Old plan policies are retained for backup compatibility only. */ },
     enable(enabled) { update(l => { l.enabled = Boolean(enabled); }); },
     save(input, rewardId = null) {
-      const title = text(input.title, 80, '心愿名称');
-      assert(safeInt(input.targetUnits, 1), '目标积分应大于 0，且不超过一千万分');
+      const title = text(input.title, 80, tr('心愿名称'));
+      assert(safeInt(input.targetUnits, 1), tr('目标积分应大于 0，且不超过一千万分'));
       const current = currentReward(store.getState().life);
       const rid = rewardId ?? (current && ['active', 'paused', 'achieved'].includes(current.status) ? current.id : id('rw'));
       update(l => {
         let r = l.rewards.find(r => r.id === rid);
-        assert(!r || r.id === l.primaryRewardId && !r.mergedInto && !['claimed', 'archived'].includes(r.status), '已实现的心愿保留在历史中，请开启下一个心愿');
-        assert(r || !l.rewards.some(r => !r.mergedInto && ['active', 'paused', 'achieved'].includes(r.status)), '只能有一个当前心愿');
+        assert(!r || r.id === l.primaryRewardId && !r.mergedInto && !['claimed', 'archived'].includes(r.status), tr('已实现的心愿保留在历史中，请开启下一个心愿'));
+        assert(r || !l.rewards.some(r => !r.mergedInto && ['active', 'paused', 'achieved'].includes(r.status)), tr('只能有一个当前心愿'));
         const fields = { title, note: input.note ?? '', kind: input.kind ?? 'buy', targetUnits: input.targetUnits,
           amount: input.amount ?? null, currency: input.currency ?? 'CNY', conversionRate: input.conversionRate ?? 1 };
         if (r) { (r.changes ??= []).push({ at: clock(), before: r.targetUnits, after: input.targetUnits, beforeTitle: r.title, afterTitle: title }); Object.assign(r, fields); }
@@ -78,24 +79,24 @@ export function createRewards(store, clock = Date.now) {
       });
       return rid;
     },
-    claim() { update(l => { const r = currentReward(l); assert(r && r.status === 'achieved', '当前心愿尚未达成'); r.status = 'claimed'; r.claimedAt = clock(); }); },
+    claim() { update(l => { const r = currentReward(l); assert(r && r.status === 'achieved', tr('当前心愿尚未达成')); r.status = 'claimed'; r.claimedAt = clock(); }); },
     acknowledge() { update(l => { const r = currentReward(l); if (r?.status === 'achieved') r.celebratedAt = clock(); }); },
     status(rewardId, status) { update(l => {
-      const r = l.rewards.find(r => r.id === rewardId); assert(r && !r.mergedInto, '心愿不存在');
-      assert(['active', 'paused', 'archived', 'claimed'].includes(status), '状态无效');
-      if (status === 'claimed') { assert(r.status === 'achieved' && rewardTotal(l, r.id) >= r.targetUnits, '还没达到目标'); r.claimedAt = clock(); }
-      else if (status === 'archived') assert(r.status === 'claimed', '请先记录心愿实现');
-      else assert(r.id === l.primaryRewardId && !['claimed', 'archived'].includes(r.status), '历史心愿不能重新开启');
+      const r = l.rewards.find(r => r.id === rewardId); assert(r && !r.mergedInto, tr('心愿不存在'));
+      assert(['active', 'paused', 'archived', 'claimed'].includes(status), tr('状态无效'));
+      if (status === 'claimed') { assert(r.status === 'achieved' && rewardTotal(l, r.id) >= r.targetUnits, tr('还没达到目标')); r.claimedAt = clock(); }
+      else if (status === 'archived') assert(r.status === 'claimed', tr('请先记录心愿实现'));
+      else assert(r.id === l.primaryRewardId && !['claimed', 'archived'].includes(r.status), tr('历史心愿不能重新开启'));
       r.status = status; refreshAchievement(l, r, clock());
     }); },
-    primary(rewardId) { assert(store.getState().life.primaryRewardId === rewardId, '只能保留一个当前心愿'); },
+    primary(rewardId) { assert(store.getState().life.primaryRewardId === rewardId, tr('只能保留一个当前心愿')); },
     bind(kind, sourceId, rule) { update((l, s) => {
-      assert(['plan', 'routine'].includes(kind), '来源无效');
-      assert(kind === 'routine', '计划无需绑定，请在完成时填写本次积分');
-      assert(l.routines.some(r => r.items.some(i => i.id === sourceId)), '任务不存在');
+      assert(['plan', 'routine'].includes(kind), tr('来源无效'));
+      assert(kind === 'routine', tr('计划无需绑定，请在完成时填写本次积分'));
+      assert(l.routines.some(r => r.items.some(i => i.id === sourceId)), tr('任务不存在'));
       const policyId = `${kind}:${sourceId}`; l.policies = l.policies.filter(p => p.id !== policyId);
       if (rule) {
-        const reward = currentReward(l); assert(reward && ['active', 'achieved'].includes(reward.status), '请选择进行中的当前心愿');
+        const reward = currentReward(l); assert(reward && ['active', 'achieved'].includes(reward.status), tr('请选择进行中的当前心愿'));
         const normalized = ruleFields({ ...rule, rewardId: reward.id, anchorDate: null });
         l.policies.push({ id: policyId, kind, sourceId, rule: normalized });
       }

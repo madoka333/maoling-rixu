@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { assert, text } from '../core/errors.js';
 import { localDate, validDate } from '../core/date.js';
 import { id } from '../core/id.js';
@@ -6,25 +7,25 @@ export const IMPORTANT_DAYS_LIMIT = 500;
 const stamp = value => Number.isSafeInteger(value) && value >= 0;
 const keys = new Set(['id', 'title', 'note', 'date', 'repeat', 'leapDayRule', 'createdAt', 'updatedAt']);
 function fields(input) {
-  assert(input && typeof input === 'object' && !Array.isArray(input), '重要日期无效');
-  assert(Object.keys(input).every(key => keys.has(key)), '重要日期包含未知字段');
-  assert(validDate(input.date), '重要日期的日期无效');
+  assert(input && typeof input === 'object' && !Array.isArray(input), tr('重要日期无效'));
+  assert(Object.keys(input).every(key => keys.has(key)), tr('重要日期包含未知字段'));
+  assert(validDate(input.date), tr('重要日期的日期无效'));
   const repeat = input.repeat === undefined ? 'none' : input.repeat;
   const leapDayRule = input.leapDayRule === undefined ? 'feb28' : input.leapDayRule;
-  assert(['none', 'yearly'].includes(repeat), '重要日期重复方式无效');
-  assert(['feb28', 'mar1', 'skip'].includes(leapDayRule), '2 月 29 日规则无效');
-  return { title: text(input.title, 80, '标题'), note: text(input.note === undefined ? '' : input.note, 1000, '备注', true),
+  assert(['none', 'yearly'].includes(repeat), tr('重要日期重复方式无效'));
+  assert(['feb28', 'mar1', 'skip'].includes(leapDayRule), tr('2 月 29 日规则无效'));
+  return { title: text(input.title, 80, tr('标题')), note: text(input.note === undefined ? '' : input.note, 1000, tr('备注'), true),
     date: input.date, repeat, leapDayRule };
 }
 
 /** Strict state/backup boundary: no coercion, duplicate IDs, extra fields or invalid timestamps. */
 export function validateImportantDays(input) {
-  assert(Array.isArray(input) && input.length <= IMPORTANT_DAYS_LIMIT, '重要日期列表无效或超过 500 条');
+  assert(Array.isArray(input) && input.length <= IMPORTANT_DAYS_LIMIT, tr('重要日期列表无效或超过 500 条'));
   const seen = new Set();
   return input.map(row => {
     const value = fields(row);
-    assert(typeof row.id === 'string' && /^im_[A-Za-z0-9_-]{1,96}$/.test(row.id) && !seen.has(row.id), '重要日期 ID 无效或重复');
-    assert(stamp(row.createdAt) && stamp(row.updatedAt) && row.updatedAt >= row.createdAt, '重要日期时间戳无效');
+    assert(typeof row.id === 'string' && /^im_[A-Za-z0-9_-]{1,96}$/.test(row.id) && !seen.has(row.id), tr('重要日期 ID 无效或重复'));
+    assert(stamp(row.createdAt) && stamp(row.updatedAt) && row.updatedAt >= row.createdAt, tr('重要日期时间戳无效'));
     seen.add(row.id);
     return { id: row.id, ...value, createdAt: row.createdAt, updatedAt: row.updatedAt };
   });
@@ -43,7 +44,7 @@ function anniversary(day, year) {
 /** days < 0 means elapsed; yearly entries select the next occurrence, including today. */
 export function importantDayCountdown(input, now = new Date()) {
   const day = fields(input), today = localDate(new Date(now));
-  assert(validDate(today), '当前日期无效');
+  assert(validDate(today), tr('当前日期无效'));
   let date = day.date;
   if (day.repeat === 'yearly') {
     date = null;
@@ -52,16 +53,16 @@ export function importantDayCountdown(input, now = new Date()) {
       if (candidate && candidate >= today && candidate >= day.date) { date = candidate; break; }
     }
   }
-  if (!date) return { date: null, days: null, label: '没有后续日期' };
+  if (!date) return { date: null, days: null, label: tr('没有后续日期') };
   const days = ordinal(date) - ordinal(today);
-  return { date, days, label: days === 0 ? '就是今天' : days > 0 ? `还有 ${days} 天` : `已过 ${-days} 天` };
+  return { date, days, label: days === 0 ? tr('就是今天') : days > 0 ? tr('还有 {0} 天', days) : tr('已过 {0} 天', -days) };
 }
 
 /** Host store must preserve and validate state.importantDays before enabling this module. */
 export function createImportantDays(store, clock = Date.now) {
   const read = () => {
     const value = store.getState().importantDays;
-    assert(Array.isArray(value), '存储尚未接入 importantDays，无法保存重要日期', 'INTEGRATION_REQUIRED');
+    assert(Array.isArray(value), tr('存储尚未接入 importantDays，无法保存重要日期'), 'INTEGRATION_REQUIRED');
     return validateImportantDays(value);
   };
   const commit = mutate => {
@@ -73,7 +74,7 @@ export function createImportantDays(store, clock = Date.now) {
       return result;
     }, { requirePersist: true });
   };
-  const timestamp = () => { const now = clock(); assert(stamp(now), '当前时间戳无效'); return now; };
+  const timestamp = () => { const now = clock(); assert(stamp(now), tr('当前时间戳无效')); return now; };
   return {
     list: read,
     get(dayId) { return read().find(day => day.id === dayId) ?? null; },
@@ -84,10 +85,10 @@ export function createImportantDays(store, clock = Date.now) {
     },
     update(dayId, patch) {
       assert(patch && typeof patch === 'object' && !Array.isArray(patch)
-        && Object.keys(patch).every(key => ['title', 'note', 'date', 'repeat', 'leapDayRule'].includes(key)), '重要日期修改字段无效');
+        && Object.keys(patch).every(key => ['title', 'note', 'date', 'repeat', 'leapDayRule'].includes(key)), tr('重要日期修改字段无效'));
       commit(rows => {
         const day = rows.find(row => row.id === dayId);
-        assert(day, '重要日期已不存在', 'NOT_FOUND');
+        assert(day, tr('重要日期已不存在'), 'NOT_FOUND');
         Object.assign(day, fields({ ...day, ...patch }), { updatedAt: Math.max(day.createdAt, timestamp()) });
       });
     },
@@ -95,14 +96,14 @@ export function createImportantDays(store, clock = Date.now) {
       let removed;
       commit(rows => {
         const index = rows.findIndex(row => row.id === dayId);
-        assert(index >= 0, '重要日期已不存在', 'NOT_FOUND');
+        assert(index >= 0, tr('重要日期已不存在'), 'NOT_FOUND');
         [removed] = rows.splice(index, 1);
       });
       return removed;
     },
     restore(input) {
       const [day] = validateImportantDays([input]);
-      commit(rows => { assert(!rows.some(row => row.id === day.id), '重要日期已经存在'); rows.push(day); });
+      commit(rows => { assert(!rows.some(row => row.id === day.id), tr('重要日期已经存在')); rows.push(day); });
     }
   };
 }

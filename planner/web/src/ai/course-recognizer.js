@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { AppError, assert } from '../core/errors.js';
 import { validTime } from '../core/date.js';
 import { parseWeeks, weeksLabel, parsePeriodText } from '../domain/courses.js';
@@ -30,16 +31,16 @@ function extractJson(content) {
   // Locate the object directly, also when a model wraps it in a Markdown fence.
   const body = String(content ?? '');
   const start = body.indexOf('{'), end = body.lastIndexOf('}');
-  assert(start >= 0 && end > start, '识别结果不是 JSON，请换更清晰的图片', 'AI_RESPONSE');
+  assert(start >= 0 && end > start, tr('识别结果不是 JSON，请换更清晰的图片'), 'AI_RESPONSE');
   try { return JSON.parse(body.slice(start, end + 1)); }
-  catch { throw new AppError('AI_RESPONSE', '识别结果不是有效 JSON，请重试'); }
+  catch { throw new AppError('AI_RESPONSE', tr('识别结果不是有效 JSON，请重试')); }
 }
 
 export function parseCourseCandidates(content, totalWeeks) {
   const parsed = extractJson(content);
   const rows = parsed?.courses;
   assert(Array.isArray(rows) && rows.length > 0 && rows.length <= 200,
-    '没有识别到课程，请换更清晰、完整的课表图片', 'AI_RESPONSE');
+    tr('没有识别到课程，请换更清晰、完整的课表图片'), 'AI_RESPONSE');
   const courses = rows.map(row => {
     const source = row && typeof row === 'object' ? row : {};
     const start = validTime(source.start) ? source.start : '';
@@ -82,7 +83,7 @@ export function parseCourseCandidates(content, totalWeeks) {
   let scheduleCandidate = null;
   if (parsed.scheduleCandidate && typeof parsed.scheduleCandidate === 'object') {
     try { scheduleCandidate = validateCourseSchedule(parsed.scheduleCandidate); }
-    catch { warnings.push('图片中的作息候选无法校验，请手动设置作息'); }
+    catch { warnings.push(tr('图片中的作息候选无法校验，请手动设置作息')); }
   }
   const unresolvedItems = Array.isArray(parsed.unresolvedItems)
     ? parsed.unresolvedItems.filter(i => typeof i === 'string').slice(0, 10).map(i => i.slice(0, 200)) : [];
@@ -91,8 +92,8 @@ export function parseCourseCandidates(content, totalWeeks) {
 
 export function buildCourseVisionMessages({ imageDataUrl, images, term, schedule }) {
   const list = Array.isArray(images) ? images : imageDataUrl ? [{ dataUrl: imageDataUrl, role: 'auto' }] : [];
-  assert(list.length > 0 && list.length <= 6, '请选择 1–6 张课表图片', 'IMAGE');
-  for (const image of list) assert(typeof image.dataUrl === 'string' && image.dataUrl.startsWith('data:image/'), '图片数据无效', 'IMAGE');
+  assert(list.length > 0 && list.length <= 6, tr('请选择 1–6 张课表图片'), 'IMAGE');
+  for (const image of list) assert(typeof image.dataUrl === 'string' && image.dataUrl.startsWith('data:image/'), tr('图片数据无效'), 'IMAGE');
   const instruction = '这是 ' + list.length + ' 张课表材料。学期第 1 周周一：' + term.startDate + '；总周数：' + term.totalWeeks +
     '。请按契约转写课程；图片可能是同一课表的上下半页或作息参考图，结合图片顺序和角色对齐列。无法确定的时间、周次、地点留 null，不要使用 08:00 或全学期等默认值。已有作息配置：' + (schedule ? '自动冬夏，可按节次换算' : '未配置') + '。';
   const content = [{ type: 'text', text: instruction }];
@@ -106,8 +107,8 @@ export function buildCourseVisionMessages({ imageDataUrl, images, term, schedule
 export function createCourseRecognizer(client, getSettings) {
   return async function recognize(input, { signal } = {}) {
     const settings = getSettings();
-    assert(settings?.apiBaseUrl && settings?.model, '请先配置支持图片的 AI 服务', 'NOT_CONFIGURED');
-    assert(input?.term?.startDate && input?.term?.totalWeeks, '请先设置学期', 'NO_TERM');
+    assert(settings?.apiBaseUrl && settings?.model, tr('请先配置支持图片的 AI 服务'), 'NOT_CONFIGURED');
+    assert(input?.term?.startDate && input?.term?.totalWeeks, tr('请先设置学期'), 'NO_TERM');
     const messages = buildCourseVisionMessages({ imageDataUrl: input.imageDataUrl, images: input.images, term: input.term, schedule: input.schedule });
     const response = await client.request(settings, messages, { signal, maxTokens: 6000 });
     return parseCourseCandidates(response.content, input.term.totalWeeks);

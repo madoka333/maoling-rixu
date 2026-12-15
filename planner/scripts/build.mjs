@@ -1,3 +1,4 @@
+import { pack } from '../web/src/i18n/pack.js';
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,6 +37,17 @@ for (const name of ['app.js', 'app.css', 'index.html', 'theme-init.js', 'favicon
 const result = await build({
   entryPoints: [path.join(web, 'src', 'main.js')],
   bundle: true,
+  charset: 'utf8',
+  plugins: [{
+    name: 'local-languages',
+    setup(builder) {
+      builder.onLoad({ filter: /[\\/]i18n[\\/]catalog\.js$/ }, ({ path: file }) => {
+        const input = path.join(path.dirname(file), 'messages.json');
+        const columns = pack(JSON.parse(fs.readFileSync(input, 'utf8')));
+        return { contents: 'export default ' + JSON.stringify(columns), loader: 'js', watchFiles: [input] };
+      });
+    }
+  }],
   define: { __DEBUG_BUILD__: String(debug), __APP_VERSION__: JSON.stringify(version.version), __THIRD_PARTY_LICENSES__: JSON.stringify(thirdPartyLicenses) },
   format: 'iife',
   target: ['chrome90'],

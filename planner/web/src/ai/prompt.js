@@ -6,6 +6,9 @@ sourceGoalId 非空的计划是某日的每日目标执行项，只能调整原�
 {"verdict":"一句结论","summary":"简短分析","order":[{"plan_id":"已有待办ID","rank":1,"suggested_date":"YYYY-MM-DD","suggested_start":"HH:mm","duration_min":45,"why":"理由"}],"next_action":{"plan_id":"已有待办ID","action":"可立即开始的动作","minutes":25},"warnings":["风险"],"defer":[{"plan_id":"已有待办ID","reason":"延后原因"}]}
 order 中 ID 不重复，rank 从 1 开始，duration_min 为 5–480 整数；无下一步时 next_action=null。
 defer 不应重复 order 中计划。无法容纳的计划要明确说明，不编造截止日期。`;
-export function buildMessages(context) {
-  return [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: JSON.stringify(context) }];
+export function buildMessages(context, language) {
+  // The optional AI request keeps its schema and uses only an allowlisted language.
+  const reply = new Map([['en', '英语'], ['ja', '日语'], ['de', '德语'], ['fr', '法语']]).get(language);
+  const prompt = reply ? SYSTEM_PROMPT.replace('用中文回答', '用' + reply + '回答，保留原始标题和 JSON 字段名') : SYSTEM_PROMPT;
+  return [{ role: 'system', content: prompt }, { role: 'user', content: JSON.stringify(context) }];
 }

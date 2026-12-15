@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Maoling Rixu</string>
+    <string name="widget_cycle_content">Next item</string>
+    <string name="widget_cycle_wish">Next wish</string>
+    <string name="widget_flip_details">Tap progress to flip for details</string>
+    <string name="widget_widget_settings">Widget appearance and content</string>
+    <string name="widget_no_content">—</string>
+    <string name="widget_wish_start">Work toward a wish</string>
+    <string name="widget_wish_header">Maoling Rixu · Wish</string>
+    <string name="widget_flip_progress">Tap progress to flip</string>
+    <string name="widget_add_wish">Add wish  +</string>
+    <string name="widget_name">Maoling Rixu · Wish progress</string>
+</resources>
