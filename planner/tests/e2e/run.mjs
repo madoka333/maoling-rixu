@@ -971,6 +971,34 @@ await test('memo: failed pin, edit, delete and undo keep the last saved version 
   }, { route: 'memos' });
 });
 
+await test('undo: long translations keep retry and dismiss inside a narrow screen', async () => {
+  for (const language of ['de', 'fr']) {
+    const seed = buildSeed();
+    seed.settings.language = language;
+    await withPage(seed, async page => {
+      await clickAction(page, 'open-memo');
+      await clickAction(page, 'delete-memo');
+      await clickAction(page, 'confirm-delete-memo');
+      const resume = await rejectStateWrites(page);
+      await page.locator('.toast-undo').click();
+      const controls = page.locator('.toast button');
+      await page.locator('.toast-dismiss').waitFor();
+      assert.equal(await controls.count(), 2);
+      assert.ok(await page.locator('.toast').evaluate(box => {
+        const bounds = box.getBoundingClientRect();
+        return box.scrollWidth <= box.clientWidth + 1 && [...box.querySelectorAll('button')].every(b => {
+          const r = b.getBoundingClientRect();
+          return r.left >= Math.max(0, bounds.left) && r.right <= Math.min(innerWidth, bounds.right);
+        });
+      }), language);
+      await page.locator('.toast-dismiss').click({ trial: true });
+      await resume();
+      await page.locator('.toast-undo').click();
+      assert.equal((await state(page)).memos.length, seed.memos.length);
+    }, { width: 320, height: 640, route: 'memos' });
+  }
+});
+
 await test('memo: create, pin, search, reload, delete undo', async () => {
   await withPage(buildSeed({ withData: false }), async page => {
     await page.locator('.nav-item', { hasText: '备忘' }).click();
