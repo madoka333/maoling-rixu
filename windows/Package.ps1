@@ -73,7 +73,8 @@ try {
     $files = Get-ChildItem -LiteralPath $stage -File -Recurse | Sort-Object FullName
     foreach ($file in $files) {
         if ($file.Extension -eq '.pdb') { continue }
-        if ($file.Extension -match '^\.(pfx|jks|keystore|pem|key|log|tmp|bak)$' -or $file.Name -in 'state.json','ai-key.bin') {
+        if ($file.Extension -match '^\.(pfx|p12|jks|keystore|pem|key|dpapi|log|tmp|bak|dmp|db|sqlite3?)$' -or
+            $file.Name -match '^(state\.json(\..*)?|ai-key\.bin|\.env(\..*)?|local\.properties|signing\.properties)$') {
             throw 'Unexpected private material in staging.'
         }
         $path = [IO.Path]::GetRelativePath($stage, $file.FullName).Replace('\','/')
