@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Text;
 using System.Text.Json;
 using Planner.Core.Models;
@@ -27,7 +28,8 @@ public static class AiContext
         bool TimetableIncluded,
         int ExcludedUnscheduled);
 
-    public static Snapshot Build(AppState state, DateOnly today)
+    // Only the on-screen preview supplies a catalog. Keep wire labels stable for existing context hashes.
+    public static Snapshot Build(AppState state, DateOnly today, MessageCatalog? preview = null)
     {
         var included = new List<AiContextPlan>();
         var excludedUnscheduled = 0;
@@ -57,7 +59,10 @@ public static class AiContext
         {
             var slot = CourseScheduleResolver.Resolve(course, today, state.CourseSchedule);
             var when = slot?.Start is { } start && slot.End is { } end ? $"{start:HH:mm}–{end:HH:mm}" :
-                course.StartPeriod is not null ? $"第{course.StartPeriod}-{course.EndPeriod}节" : "待排";
+                course.StartPeriod is not null
+                    ? preview?.Format("第 {0}–{1} 节", course.StartPeriod, course.EndPeriod)
+                        ?? $"第{course.StartPeriod}-{course.EndPeriod}节"
+                    : preview?.Text("待排") ?? "待排";
             courses.Add(when + " " + course.Title);
         }
 

@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using Microsoft.Win32;
 using Planner.Windows.Common;
 using System.IO;
@@ -31,10 +32,12 @@ public partial class MainWindow : Window
         var aiClient = new HttpAiClient(secrets);
         _viewModel = new MainViewModel(session, secrets, aiClient);
         ApplyAppearance();
+        TextResources.Apply(this);
         _viewModel.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName is nameof(MainViewModel.SelectedPalette) or nameof(MainViewModel.SelectedTheme))
                 ApplyAppearance();
+            if (change.PropertyName == nameof(MainViewModel.SelectedLanguage)) TextResources.Apply(this);
             if (change.PropertyName == nameof(MainViewModel.AiKey) && _viewModel.AiKey.Length == 0)
                 AiKeyBox.Clear();
         };
@@ -101,18 +104,18 @@ public partial class MainWindow : Window
             {
                 var previous = WindowsBackup.Preview(session, repository.PreviousPath);
                 var choice = MessageBox.Show(
-                    "找不到当前数据文件，发现上一份本机快照。\n\n" + previous.Summary
-                    + "\n\n要恢复这些记录吗？服务地址和模型需重新设置。选择否会退出并保留快照。",
-                    "猫铃日序 · 恢复快照", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                    Ui.T("找不到当前数据文件，发现上一份本机快照。") + "\n\n" + previous.Summary
+                    + "\n\n" + Ui.T("要恢复这些记录吗？服务地址和模型需重新设置。选择否会退出并保留快照。"),
+                    Ui.T("猫铃日序 · 恢复快照"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
                 if (choice == MessageBoxResult.Yes)
                 {
                     if (previous.Apply(out _).Ok) return true;
-                    MessageBox.Show("恢复未写入，快照已保留。请检查其他窗口和写入权限。", "猫铃日序");
+                    MessageBox.Show(Ui.T("恢复未写入，快照已保留。请检查其他窗口和写入权限。"), Ui.T("猫铃日序"));
                 }
             }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show("找不到当前数据，上一份快照也无法读取。请先保留数据目录，文件未改动。", "猫铃日序");
+                MessageBox.Show(Ui.T("找不到当前数据，上一份快照也无法读取。请先保留数据目录，文件未改动。"), Ui.T("猫铃日序"));
             }
             Application.Current.Shutdown(1);
             return false;
@@ -122,15 +125,15 @@ public partial class MainWindow : Window
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             "maolingrixu-state-raw-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".json");
         var answer = MessageBox.Show(
-            "本地数据无法读取，为避免覆盖已停止自动保存。\n\n原因：" + result.Status + " · " + (result.Detail ?? "-") +
-            "\n\n是否把原始文件复制到桌面以便自救？",
-            "猫铃日序 · 数据无法读取",
+            Ui.T("本地数据无法读取，为避免覆盖已停止自动保存。") + "\n\n" + Ui.T("原因：") + result.Status + " · " + (result.Detail ?? "-") +
+            "\n\n" + Ui.T("是否把原始文件复制到桌面以便自救？"),
+            Ui.T("猫铃日序 · 数据无法读取"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer == MessageBoxResult.Yes)
         {
             var ok = repository.TryExportRaw(exportPath, out var detail);
-            MessageBox.Show(ok ? "已复制到：" + detail : "复制失败：" + detail, "猫铃日序", MessageBoxButton.OK,
+            MessageBox.Show(ok ? Ui.T("已复制到：") + detail : Ui.T("复制失败：") + detail, Ui.T("猫铃日序"), MessageBoxButton.OK,
                 ok ? MessageBoxImage.Information : MessageBoxImage.Error);
         }
         Application.Current.Shutdown(1);

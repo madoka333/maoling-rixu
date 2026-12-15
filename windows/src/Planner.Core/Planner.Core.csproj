@@ -6,6 +6,7 @@
     <LangVersion>12</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Localization/Messages.json" LogicalName="MaolingRixu.messages.json" />
     <EmbeddedResource Include="../../../shared/palettes.json" LogicalName="MaolingRixu.palettes.json" />
   </ItemGroup>
 </Project>

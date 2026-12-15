@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Planner.Core.Services;
@@ -19,5 +20,5 @@ public static class AiEndpoint
     }
 
     public static Uri Resolve(string? baseUrl) =>
-        TryResolve(baseUrl, out var uri) ? uri : throw new UriFormatException("请填写不含账号、查询或片段的 HTTPS 地址。");
+        TryResolve(baseUrl, out var uri) ? uri : throw new UriFormatException(Ui.T("请填写不含账号、查询或片段的 HTTPS 地址。"));
 }

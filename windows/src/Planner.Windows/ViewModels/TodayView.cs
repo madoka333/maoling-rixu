@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using Planner.Core.Models;
 using Planner.Core.Services;
 
@@ -38,20 +39,20 @@ public sealed partial class MainViewModel
             var slot = CourseScheduleResolver.Resolve(course, projection.Date, schedule);
             var when = slot?.Start is not null
                 ? slot.Start.Value.ToString("HH:mm") + "–" + (slot.End?.ToString("HH:mm") ?? "?")
-                : course.StartPeriod is not null ? "第 " + course.StartPeriod + "–" + course.EndPeriod + " 节" : "待排";
+                : course.StartPeriod is not null ? Ui.F("第 {0}–{1} 节", course.StartPeriod, course.EndPeriod) : Ui.T("待排");
             TodayCourses.Add(when + " · " + course.Title + (course.Location.Length > 0 ? " · " + course.Location : string.Empty));
         }
 
         CourseRows.Clear();
         foreach (var course in _courses.All())
         {
-            var day = course.Weekday is null ? "未定" : "周" + "一二三四五六日"[(course.Weekday.Value - 1) % 7];
+            var day = course.Weekday is null ? Ui.T("未定") : Ui.Weekday(course.Weekday.Value);
             string when;
             if (course.TimeMode == "periods" && course.StartPeriod is not null)
-                when = "第 " + course.StartPeriod + "–" + course.EndPeriod + " 节";
+                when = Ui.F("第 {0}–{1} 节", course.StartPeriod, course.EndPeriod);
             else if (course.TimeMode == "fixed" && course.Start is not null)
-                when = course.Start + " · " + course.DurationMin + " 分钟";
-            else when = "待排";
+                when = course.Start + " · " + course.DurationMin + " " + Ui.T("分钟");
+            else when = Ui.T("待排");
             var weeks = CourseService.WeekLabel(course.Weeks);
             var meta = string.Join(" · ", new[] { when, weeks, course.Location.Length > 0 ? course.Location : null }.Where(x => x is not null));
             CourseRows.Add(new CourseRow(course.Id, day, course.Title, meta));
@@ -69,13 +70,13 @@ public sealed partial class MainViewModel
             var when = plan.Repeat == "none" ? null : PlanSchedule.NextOccurrence(plan, projection.Date);
             var row = PlanRowOf(plan, done, false);
             if (plan.Repeat != "none")
-                row = row with { When = when is { } day ? $"{FormatDate(day)}  {plan.Start}" : "已结束", CanCheck = due };
+                row = row with { When = when is { } day ? $"{Ui.DateLabel(day)}  {plan.Start}" : Ui.T("已结束"), CanCheck = due };
             AllPlans.Add(row);
         }
 
         UpdateToday(projection);
         RefreshMemos();
-        Summary = "待办 " + projection.OpenCount + " 件 · 计划 " + _session.State.Plans.Count + " · 备忘 " + _session.State.Memos.Count;
+        Summary = Ui.F("待办 {0} 件 · 计划 {1} · 备忘 {2}", projection.OpenCount, _session.State.Plans.Count, _session.State.Memos.Count);
         OnPropertyChanged(nameof(HasOverdue));
         OnPropertyChanged(nameof(HasUnscheduled));
         OnPropertyChanged(nameof(HasTodayCourses));
@@ -83,6 +84,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(PlansEmpty));
         OnPropertyChanged(nameof(CoursesEmpty));
         OnPropertyChanged(nameof(Version));
+        OnPropertyChanged(nameof(VersionDescription));
         OnPropertyChanged(nameof(BackupSummary));
         NotifyAi();
     }
@@ -101,18 +103,18 @@ public sealed partial class MainViewModel
             .SelectMany(i => new[] { PlanSchedule.StartAt(i.Occurrence), PlanSchedule.EndAt(i.Occurrence) })
             .Where(t => t > _lastRefresh).Min() ?? _lastRefresh.Date.AddDays(1);
         int completed = day.Timeline.Count(item => item.Done), total = day.Timeline.Count;
-        TodayDate = $"{day.Date:M月d日}  星期" + "日一二三四五六"[(int)day.Date.DayOfWeek];
-        TodayProgress = total > 0 ? $"今日已完成 {completed} / {total}" : "今日暂无计划";
+        TodayDate = Ui.Today(day.Date);
+        TodayProgress = total > 0 ? Ui.F("今日已完成 {0} / {1}", completed, total) : Ui.T("今日暂无计划");
         CompletionPercent = total > 0 ? completed * 100 / total : 0;
         NextPlan = day.Next is null ? null : ToRow(day.Next);
-        NextLabel = day.Next?.Active == true ? "进行中"
-            : day.Next is { } item && PlanSchedule.EndAt(item.Occurrence) <= _lastRefresh ? "今天待补办"
-            : HasNext ? "下一件事" : total > 0 ? "今日进度" : "新的一天";
-        NextTitle = NextPlan?.Title ?? (total > 0 ? "今天的计划都完成了"
-            : day.Courses.Count > 0 ? $"今天有 {day.Courses.Count} 门课" : "今天还没有安排");
-        NextDetail = day.Next is { } next ? $"{next.Occurrence.Start}–{PlanSchedule.EndAt(next.Occurrence):HH:mm}    ·    {next.Occurrence.DurationMin} 分钟"
+        NextLabel = day.Next?.Active == true ? Ui.T("进行中")
+            : day.Next is { } item && PlanSchedule.EndAt(item.Occurrence) <= _lastRefresh ? Ui.T("今天待补办")
+            : HasNext ? Ui.T("下一件事") : total > 0 ? Ui.T("今日进度") : Ui.T("新的一天");
+        NextTitle = NextPlan?.Title ?? (total > 0 ? Ui.T("今天的计划都完成了")
+            : day.Courses.Count > 0 ? Ui.F("今天有 {0} 门课", day.Courses.Count) : Ui.T("今天还没有安排"));
+        NextDetail = day.Next is { } next ? Ui.F("{0}–{1}    ·    {2} 分钟", next.Occurrence.Start, PlanSchedule.EndAt(next.Occurrence)?.ToString("HH:mm"), next.Occurrence.DurationMin)
             : day.Overdue.Count + day.Unscheduled.Count > 0
-                ? $"还有 {day.Overdue.Count} 项逾期、{day.Unscheduled.Count} 项未排期" : "可以写一条备忘，或安排接下来的事。";
+                ? Ui.F("还有 {0} 项逾期、{1} 项未排期", day.Overdue.Count, day.Unscheduled.Count) : Ui.T("可以写一条备忘，或安排接下来的事。");
         foreach (var name in new[] { nameof(TodayDate), nameof(TodayProgress), nameof(CompletionPercent),
                      nameof(NextPlan), nameof(HasNext), nameof(NextLabel), nameof(NextTitle), nameof(NextDetail) })
             OnPropertyChanged(name);
@@ -123,35 +125,32 @@ public sealed partial class MainViewModel
         var occurrence = item.Occurrence;
         var meta = string.Join(" · ", new[]
         {
-            occurrence.DurationMin is null ? null : occurrence.DurationMin + " 分钟",
-            occurrence.Repeat == "none" ? null : occurrence.Repeat == "daily" ? "每天" : "每周",
-            occurrence.Priority == "high" ? "高优先" : occurrence.Priority == "low" ? "低优先" : null
+            occurrence.DurationMin is null ? null : occurrence.DurationMin + " " + Ui.T("分钟"),
+            occurrence.Repeat == "none" ? null : occurrence.Repeat == "daily" ? Ui.T("每天") : Ui.T("每周"),
+            occurrence.Priority == "high" ? Ui.T("高优先") : occurrence.Priority == "low" ? Ui.T("低优先") : null
         }.Where(x => x is not null));
         var row = PlanRowOf(occurrence, item.Done, item.Active, meta);
         var date = PlanSchedule.StartDate(occurrence);
         if (item.Overdue) return row;
-        return row with { When = (date < DateOnly.FromDateTime(DateTime.Today) ? "昨晚 " : "") + occurrence.Start };
+        return row with { When = (date < DateOnly.FromDateTime(DateTime.Today) ? Ui.T("昨晚") + " " : "") + occurrence.Start };
     }
-
-    private static string FormatDate(DateOnly date) =>
-        date.ToString(date.Year == DateTime.Today.Year ? "MM-dd" : "yyyy-MM-dd");
 
     private static PlanRow PlanRowOf(Plan plan, bool done, bool active, string? meta = null)
     {
-        var when = PlanSchedule.StartDate(plan) is { } date ? FormatDate(date) + "  " + plan.Start : "未排期";
+        var when = PlanSchedule.StartDate(plan) is { } date ? Ui.DateLabel(date) + "  " + plan.Start : Ui.T("未排期");
         if (meta is null)
         {
             meta = string.Join(" · ", new[]
             {
-                plan.AiPlanningDate == DateTime.Today.ToString("yyyy-MM-dd") ? "纳入今日建议" : null,
-                plan.DurationMin is null ? null : plan.DurationMin + " 分钟",
-                plan.Repeat == "none" ? null : plan.Repeat == "daily" ? "每天" : "每周",
-                plan.Priority == "high" ? "高优先" : plan.Priority == "low" ? "低优先" : null
+                plan.AiPlanningDate == DateTime.Today.ToString("yyyy-MM-dd") ? Ui.T("纳入今日建议") : null,
+                plan.DurationMin is null ? null : plan.DurationMin + " " + Ui.T("分钟"),
+                plan.Repeat == "none" ? null : plan.Repeat == "daily" ? Ui.T("每天") : Ui.T("每周"),
+                plan.Priority == "high" ? Ui.T("高优先") : plan.Priority == "low" ? Ui.T("低优先") : null
             }.Where(x => x is not null));
         }
         return new PlanRow(plan.Id, when, plan.Title, meta, done, active);
     }
 
     private static MemoRow MemoRowOf(Memo memo) => new(memo.Id, memo.Body, memo.Pinned,
-        DateTimeOffset.FromUnixTimeMilliseconds(memo.UpdatedAt).ToLocalTime().ToString("MM-dd HH:mm"));
+        Ui.Timestamp(memo.UpdatedAt));
 }

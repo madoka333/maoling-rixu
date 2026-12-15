@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Windows;
 using Planner.Core.Models;
 using Planner.Core.Ports;
@@ -51,51 +52,52 @@ public sealed partial class MainViewModel
         || AiBaseUrl.Trim() != _session.State.Settings.ApiBaseUrl;
     private bool CanSend => !AiBusy && !UncommittedAi && AiConfigured;
 
-    public string AiKeyState => !_secrets.HasSecret ? "未设置"
-        : AiEndpoint.TryResolve(AiBaseUrl, out var target) && _secrets.CanUse(target) ? "已绑定本机和当前地址" : "需重新填写";
-    public string AiTestHint => UncommittedAi ? "请先保存修改，测试只使用已保存的配置。"
-        : AiConfigured ? $"测试将向 {AiDestination} 发送一条测试文本，可能产生费用。"
-        : "请填写地址、模型和密钥，保存后可测试连接。";
+    public string AiKeyState => !_secrets.HasSecret ? Ui.T("未设置")
+        : AiEndpoint.TryResolve(AiBaseUrl, out var target) && _secrets.CanUse(target) ? Ui.T("已绑定本机和当前地址") : Ui.T("需重新填写");
+    public string AiTestHint => UncommittedAi ? Ui.T("请先保存修改，测试只使用已保存的配置。")
+        : AiConfigured ? Ui.F("测试将向 {0} 发送一条测试文本，可能产生费用。", AiDestination)
+        : Ui.T("请填写地址、模型和密钥，保存后可测试连接。");
     public string AiDestination => AiEndpoint.TryResolve(_session.State.Settings.ApiBaseUrl, out var target)
-        ? target.AbsoluteUri : "尚未配置服务";
-    public string AiSendSummary => !AiConfigured ? "当前没有可用的密钥，请前往设置。"
-        : UncommittedAi ? "设置中有尚未保存的更改。请先保存配置。"
-        : !HasAiPlans ? "今天没有可供安排的待办。可以新建计划，或将未排期计划加入今日建议。"
-        : $"生成时将发送 {_aiSnapshot.Plans.Count} 项计划及备注、{_aiSnapshot.Courses.Count} 项课程的名称与时间。"
-            + "不会发送备忘和课程地点。服务商可能收费。";
+        ? target.AbsoluteUri : Ui.T("尚未配置服务");
+    public string AiSendSummary => !AiConfigured ? Ui.T("当前没有可用的密钥，请前往设置。")
+        : UncommittedAi ? Ui.T("设置中有尚未保存的更改。请先保存配置。")
+        : !HasAiPlans ? Ui.T("今天没有可供安排的待办。可以新建计划，或将未排期计划加入今日建议。")
+        : Ui.F("生成时将发送 {0} 项计划及备注、{1} 项课程的名称与时间。", _aiSnapshot.Plans.Count, _aiSnapshot.Courses.Count)
+            + " " + Ui.T("不会发送备忘和课程地点。服务商可能收费。");
     public string AiPreviewText
     {
         get
         {
-            var lines = _aiSnapshot.Plans.Select(p => $"{p.Start ?? "未排期"} · {p.Title} · {p.DurationMin} 分钟"
+            var lines = _aiSnapshot.Plans.Select(p => Ui.F("{0} · {1} · {2} 分钟", p.Start ?? Ui.T("未排期"), p.Title, p.DurationMin)
                 + (p.Note.Length > 0 ? "\n    " + p.Note : ""));
-            return string.Join("\n", lines.Concat(_aiSnapshot.Courses.Select(c => "课程 · " + c)));
+            return string.Join("\n", lines.Concat(_aiSnapshot.Courses.Select(c => Ui.T("课程 ·") + " " + c)));
         }
     }
 
     public bool HasDecision => LatestDecision is not null;
     public string DecisionVerdict => LatestDecision?.Verdict ?? string.Empty;
     public string DecisionSummary => LatestDecision?.Summary ?? string.Empty;
+    private const string BackupModelName = "本地备份";
     public string DecisionMeta => LatestDecision is null
         ? string.Empty
-        : "生成于 " + DateTimeOffset.FromUnixTimeMilliseconds(LatestDecision.CreatedAt).ToLocalTime().ToString("MM-dd HH:mm")
-          + " · " + LatestDecision.Model
-          + (LatestDecision.AppliedAt is null ? string.Empty : " · 已应用");
+        : Ui.T("生成于") + " " + Ui.Timestamp(LatestDecision.CreatedAt)
+          + " · " + (LatestDecision.Model == BackupModelName ? Ui.T(BackupModelName) : LatestDecision.Model)
+          + (LatestDecision.AppliedAt is null ? string.Empty : " " + Ui.T("· 已应用"));
     public string DecisionOrderText
     {
         get
         {
             var decision = LatestDecision;
-            if (decision is null || decision.Order.Count == 0) return "没有时间调整建议。";
-            if (IsOutdated) return "日期或日程内容已变化，请重新生成建议。";
-            if (decision.AppliedAt is not null) return "调整已写入计划，可在今日或计划中查看。";
+            if (decision is null || decision.Order.Count == 0) return Ui.T("没有时间调整建议。");
+            if (IsOutdated) return Ui.T("日期或日程内容已变化，请重新生成建议。");
+            if (decision.AppliedAt is not null) return Ui.T("调整已写入计划，可在今日或计划中查看。");
             var preview = _decisions.Preview(decision);
             var lines = new List<string>(preview.Details);
             if (preview.Skipped > 0)
-                lines.Add($"保留原安排或跳过 {preview.Skipped} 项（包含已完成、重复或已移除的计划）。");
+                lines.Add(Ui.F("保留原安排或跳过 {0} 项（包含已完成、重复或已移除的计划）。", preview.Skipped));
             if (preview.Conflicts.Count > 0)
             {
-                lines.Add("\n时间重叠");
+                lines.Add("\n" + Ui.T("时间重叠"));
                 lines.AddRange(preview.Conflicts);
             }
             return string.Join("\n", lines);
@@ -122,6 +124,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(AiTestHint));
         OnPropertyChanged(nameof(UncommittedAi));
         OnPropertyChanged(nameof(AiKeyState));
+        OnPropertyChanged(nameof(KeyDescription));
         OnPropertyChanged(nameof(AiSendSummary));
         OnPropertyChanged(nameof(AiBusy));
         OnPropertyChanged(nameof(CanApplyDecision));
@@ -131,7 +134,7 @@ public sealed partial class MainViewModel
 
     private void NotifyAi()
     {
-        _aiSnapshot = AiContext.Build(_session.State, DateOnly.FromDateTime(DateTime.Now));
+        _aiSnapshot = AiContext.Build(_session.State, DateOnly.FromDateTime(DateTime.Now), Ui.Current);
         OnPropertyChanged(nameof(ShowAi));
         OnPropertyChanged(nameof(AiDestination));
         OnPropertyChanged(nameof(HasAiPlans));
@@ -171,20 +174,20 @@ public sealed partial class MainViewModel
         NotifyAi();
     }
 
-    private void ReportAiError(Exception _) => AiStatus = "请求失败，请检查配置和服务状态。";
+    private void ReportAiError(Exception _) => AiStatus = Ui.T("请求失败，请检查配置和服务状态。");
 
     public void CancelAi()
     {
         if (_currentRequest is null) return;
         _currentRequest.Cancel();
-        AiStatus = "已停止等待。已发送的内容无法撤回。";
+        AiStatus = Ui.T("已停止等待。已发送的内容无法撤回。");
     }
 
     private async Task RunAiAsync(bool test)
     {
         if (!CanSend) return;
         var today = DateOnly.FromDateTime(DateTime.Now);
-        if (!test && today != _aiSnapshot.Today) { Refresh(); AiStatus = "日期已变化，请先核对今天的发送范围。"; return; }
+        if (!test && today != _aiSnapshot.Today) { Refresh(); AiStatus = Ui.T("日期已变化，请先核对今天的发送范围。"); return; }
         using var request = new CancellationTokenSource();
         _currentRequest = request;
         NotifyRequestState();
@@ -192,18 +195,18 @@ public sealed partial class MainViewModel
         {
             if (test)
             {
-                AiStatus = "正在测试连接…";
+                AiStatus = Ui.T("正在测试连接…");
                 var result = await _decisions.TestConnectionAsync(request.Token);
                 if (!request.IsCancellationRequested)
-                    AiStatus = result.Ok ? "连接成功 · " + result.Completion!.Model : "连接失败：" + DescribeAiFailure(result.Failure);
+                    AiStatus = result.Ok ? Ui.T("连接成功 ·") + " " + result.Completion!.Model : Ui.T("连接失败：") + DescribeAiFailure(result.Failure);
                 return;
             }
 
-            AiStatus = "正在生成建议…";
+            AiStatus = Ui.T("正在生成建议…");
             var outcome = await _decisions.GenerateAsync("req-" + Guid.NewGuid().ToString("N")[..8],
                 today, _session.Version, request.Token);
             if (request.IsCancellationRequested) return;
-            AiStatus = outcome.Ok ? "建议已生成。确认时间后再应用。" : "生成失败：" + DescribeAiFailure(outcome.Failure);
+            AiStatus = outcome.Ok ? Ui.T("建议已生成。确认时间后再应用。") : Ui.T("生成失败：") + DescribeAiFailure(outcome.Failure);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
@@ -224,9 +227,9 @@ public sealed partial class MainViewModel
         if (overlaps)
         {
             var example = string.Join("\n", preview.Conflicts.Take(3));
-            var more = preview.Conflicts.Count > 3 ? "\n完整预览可在建议下方查看。" : "";
-            var message = $"{example}{more}\n\n仍要应用这 {preview.Changes.Count} 项调整吗？";
-            if (MessageBox.Show(message, "时间重叠", MessageBoxButton.YesNo,
+            var more = preview.Conflicts.Count > 3 ? "\n" + Ui.T("完整预览可在建议下方查看。") : "";
+            var message = example + more + "\n\n" + Ui.F("仍要应用这 {0} 项调整吗？", preview.Changes.Count);
+            if (MessageBox.Show(message, Ui.T("时间重叠"), MessageBoxButton.YesNo,
                     MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         }
         var outcome = _decisions.Apply(decision.Id, overlaps, version);
@@ -234,15 +237,15 @@ public sealed partial class MainViewModel
         {
             AiStatus = outcome.Detail switch
             {
-                "apply.stale" or "apply.conflicts" => "安排已变化，请重新查看时间后再应用。",
-                "apply.nothing" => "没有可应用的调整。",
-                _ => "无法保存调整，请检查文件状态。"
+                "apply.stale" or "apply.conflicts" => Ui.T("安排已变化，请重新查看时间后再应用。"),
+                "apply.nothing" => Ui.T("没有可应用的调整。"),
+                _ => Ui.T("无法保存调整，请检查文件状态。")
             };
             NotifyAi();
             return;
         }
         _applyUndoToken = outcome.UndoToken;
-        AiStatus = $"已应用 {preview.Changes.Count} 项调整。下次修改前可以撤回。";
+        AiStatus = Ui.F("已应用 {0} 项调整。下次修改前可以撤回。", preview.Changes.Count);
         Refresh();
     }
 
@@ -252,26 +255,26 @@ public sealed partial class MainViewModel
         var outcome = _decisions.Undo(_applyUndoToken);
         if (!outcome.Ok)
         {
-            AiStatus = outcome.Detail == "undo.expired" ? "已有新的修改，保留了最新安排。" : "撤回未保存，请重试。";
+            AiStatus = outcome.Detail == "undo.expired" ? Ui.T("已有新的修改，保留了最新安排。") : Ui.T("撤回未保存，请重试。");
             NotifyAi();
             return;
         }
         _applyUndoToken = null;
-        AiStatus = "已撤回上次应用。";
+        AiStatus = Ui.T("已撤回上次应用。");
         Refresh();
     }
 
     private static string DescribeAiFailure(AiFailure failure) => failure switch
     {
-        AiFailure.NotConfigured => "尚未配置服务地址、模型或 Key",
-        AiFailure.Unauthorized => "Key 无效或没有权限（401）",
-        AiFailure.RateLimited => "被限流（429），请稍后再试；不会自动重试",
-        AiFailure.Timeout => "请求超时；不会自动重试",
-        AiFailure.Network => "网络不可达",
-        AiFailure.ServerError => "服务端错误",
-        AiFailure.Oversize => "响应过大被拒绝",
-        AiFailure.InvalidResponse => "返回内容不符合约定结构",
-        AiFailure.Cancelled => "请求已取消或内容已变化",
+        AiFailure.NotConfigured => Ui.T("尚未配置服务地址、模型或 Key"),
+        AiFailure.Unauthorized => Ui.T("Key 无效或没有权限（401）"),
+        AiFailure.RateLimited => Ui.T("被限流（429），请稍后再试；不会自动重试"),
+        AiFailure.Timeout => Ui.T("请求超时；不会自动重试"),
+        AiFailure.Network => Ui.T("网络不可达"),
+        AiFailure.ServerError => Ui.T("服务端错误"),
+        AiFailure.Oversize => Ui.T("响应过大被拒绝"),
+        AiFailure.InvalidResponse => Ui.T("返回内容不符合约定结构"),
+        AiFailure.Cancelled => Ui.T("请求已取消或内容已变化"),
         _ => failure.ToString()
     };
 }

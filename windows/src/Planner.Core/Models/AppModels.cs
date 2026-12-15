@@ -1,3 +1,5 @@
+using Planner.Core.Localization;
+
 namespace Planner.Core.Models;
 
 /// <summary>计划。字段与 Android schemaVersion 2 的 plan 对象一一对应。</summary>
@@ -36,6 +38,12 @@ public sealed class AppSettings
     public string ApiBaseUrl { get; set; } = string.Empty;
     public string Model { get; set; } = string.Empty;
     public string Theme { get; set; } = "system";
+    private string _language = MessageCatalog.DefaultLanguage;
+    public string Language
+    {
+        get => _language;
+        set => _language = MessageCatalog.Normalize(value);
+    }
     public string Palette { get; set; } = "sea";
     public bool TimetableEnabled { get; set; }
 }

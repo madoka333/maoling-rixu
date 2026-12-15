@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Text;
 
 namespace Planner.Core.Services;
@@ -37,7 +38,7 @@ internal static class CourseCsvReader
                 }
                 else if (ch == delimiter)
                 {
-                    if (cells.Count >= 127) throw new FormatException($"第 {start} 行的列数超过 128，请仅保留课表相关列。");
+                    if (cells.Count >= 127) throw new FormatException(Ui.F("第 {0} 行的列数超过 128，请仅保留课表相关列。", start));
                     cells.Add(field.ToString().Trim());
                     field.Clear();
                     closed = false;
@@ -65,7 +66,7 @@ internal static class CourseCsvReader
     }
 
     private static FormatException BadQuotes(int line) =>
-        new($"第 {line} 行引号有误，请检查成对的英文双引号。");
+        new(Ui.F("第 {0} 行引号有误，请检查成对的英文双引号。", line));
 
     internal static string? FieldName(string header) => header.ToLowerInvariant().Replace(" ", "") switch
     {

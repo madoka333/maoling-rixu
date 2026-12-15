@@ -1,10 +1,19 @@
+using Planner.Core.Localization;
 using System.Windows.Media;
 using Planner.Core.Models;
 using Planner.Windows.Common;
 
 namespace Planner.Windows.ViewModels;
 
-public sealed record PaletteOption(string Id, string Name, Brush Deep, Brush Pale, Brush Mark);
+public sealed class PaletteOption(string id, string label, Brush deep, Brush pale, Brush mark) : ObservableObject
+{
+    public string Id { get; } = id;
+    public string Name => Ui.T(label);
+    public Brush Deep { get; } = deep;
+    public Brush Pale { get; } = pale;
+    public Brush Mark { get; } = mark;
+    internal void RefreshName() => OnPropertyChanged(nameof(Name));
+}
 
 public sealed partial class MainViewModel
 {
@@ -35,13 +44,14 @@ public sealed partial class MainViewModel
     private void ChangeAppearance(Action<AppSettings> apply)
     {
         var result = _session.Commit(s => apply(s.Settings));
-        if (result.Ok) SetUndo("外观已保存");
+        if (result.Ok) SetUndo(Ui.T("外观已保存"));
         else ShowError(result);
         NotifyAppearance();
     }
 
     private void NotifyAppearance()
     {
+        NotifyLanguage();
         OnPropertyChanged(nameof(SelectedPalette));
         OnPropertyChanged(nameof(SelectedTheme));
     }

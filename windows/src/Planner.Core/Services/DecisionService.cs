@@ -1,3 +1,4 @@
+using Planner.Core.Localization;
 using System.Security.Cryptography;
 using System.Text;
 using Planner.Core.Models;
@@ -41,7 +42,7 @@ public sealed class DecisionService
     public async Task<AiResult> TestConnectionAsync(CancellationToken cancellationToken)
     {
         if (!IsConfigured) return AiResult.Fail(AiFailure.NotConfigured);
-        var prompt = BuildPrompt("只回复一个词：OK", "连接测试");
+        var prompt = BuildPrompt(Ui.T("只回复一个词：OK"), test: true);
         if (prompt is null) return AiResult.Fail(AiFailure.NotConfigured);
         var result = await _client.CompleteAsync(prompt, cancellationToken);
         LastFailure = result.Failure;
@@ -52,13 +53,13 @@ public sealed class DecisionService
     /// <summary>生成裁决。contentVersion 用于丢弃过期结果。</summary>
     public async Task<DecisionOutcome> GenerateAsync(string requestId, DateOnly today, string contentVersion, CancellationToken cancellationToken)
     {
-        if (!IsConfigured) return Fail(AiFailure.NotConfigured, "尚未配置服务地址、模型或 Key");
+        if (!IsConfigured) return Fail(AiFailure.NotConfigured, Ui.T("尚未配置服务地址、模型或 Key"));
         if (_session.Version != contentVersion) return Fail(AiFailure.Cancelled, "stateChanged");
 
         var snapshot = AiContext.Build(_session.State, today);
-        if (snapshot.Plans.Count == 0) return Fail(AiFailure.InvalidResponse, "今天没有纳入规划的计划");
+        if (snapshot.Plans.Count == 0) return Fail(AiFailure.InvalidResponse, Ui.T("今天没有纳入规划的计划"));
 
-        var prompt = BuildPrompt(AiContext.BuildUserPrompt(snapshot), "今日裁决");
+        var prompt = BuildPrompt(AiContext.BuildUserPrompt(snapshot), test: false);
         if (prompt is null) return Fail(AiFailure.NotConfigured, null);
 
         var result = await _client.CompleteAsync(prompt, cancellationToken);
@@ -172,11 +173,11 @@ public sealed class DecisionService
         return new ApplyOutcome(true, null, null, null);
     }
 
-    private AiPrompt? BuildPrompt(string userPrompt, string purpose)
+    private AiPrompt? BuildPrompt(string userPrompt, bool test)
     {
         var settings = _session.State.Settings;
         if (settings.ApiBaseUrl.Length == 0 || settings.Model.Length == 0) return null;
-        var system = purpose == "连接测试" ? "你是连接测试助手。只回复 OK。" : AiContext.SystemPrompt;
+        var system = test ? Ui.T("你是连接测试助手。只回复 OK。") : AiContext.SystemPrompt + Ui.ReplyInstruction;
         return new AiPrompt(settings.ApiBaseUrl, settings.Model, system, userPrompt);
     }
 
