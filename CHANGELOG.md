@@ -1,5 +1,12 @@
 # 版本记录
 
+## [2.2.1](https://github.com/madoka333/maoling-rixu/releases/tag/v2.2.1) · 2026-12-15
+
+- 六套云霞配色在日间和夜间分别取色。晴空蓝配淡紫，樱花粉配杏色，列表使用中性底色。沿用原有主题选择和五种离线语言。[#22](https://github.com/madoka333/maoling-rixu/pull/22)
+- 外观设置可预览实际渐变和按钮色。手机的完成按钮保持 48 × 48 px 点击范围，固定导航不再实时模糊背景。[#23](https://github.com/madoka333/maoling-rixu/pull/23)
+- 复用图标并压缩样式，APK 约 544 KiB，Windows 轻量 ZIP 约 616 KiB。应用 ID 和 Android 签名证书与上一版相同，versionCode 为 27。[#24](https://github.com/madoka333/maoling-rixu/pull/24)
+- 修复窄屏点击区与详情行重叠，保留时钟右对齐和优先级文字的完整性。[#25](https://github.com/madoka333/maoling-rixu/pull/25)
+
 ## [2.2.0](https://github.com/madoka333/maoling-rixu/releases/tag/v2.2.0) · 2026-12-15
 
 - Android 和浏览器支持离线切换简体中文、英语、日语、德语和法语。更新提醒、小组件与设置，保留草稿和原始记录。[#19](https://github.com/madoka333/maoling-rixu/pull/19)
