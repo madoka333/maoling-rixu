@@ -15,7 +15,7 @@
 
 ## 下载与安装
 
-**v2.2.2 的 Android 安装包约 544 KiB，Windows 轻量包约 616 KiB。** 记日程、写备忘、查看课表和切换语言均可离线完成，无需注册。
+**v2.3.0 的 Android 安装包约 544 KiB，Windows 轻量包约 616 KiB。** 记日程、写备忘、查看课表和切换语言均可离线完成，无需注册。
 
 [下载最新版](https://github.com/madoka333/maoling-rixu/releases/latest) · [查看所有版本](https://github.com/madoka333/maoling-rixu/releases) · [版本记录](CHANGELOG.md)
 
