@@ -114,6 +114,7 @@ dotnet run --project windows/src/Planner.Windows/Planner.Windows.csproj
 | 从仓库根目录运行 | 范围 |
 | --- | --- |
 | `npm --prefix planner test` | 领域逻辑、本地存储、解析与恢复 |
+| `node planner/scripts/measure-local.mjs` | [用虚构数据复测轻量化改动](docs/performance.md) |
 | `npm --prefix planner run e2e:all` | 浏览器实际交互、横向溢出、暗色和键盘操作 |
 | `dotnet test windows/Planner.sln -c Release` | Windows 核心服务、持久化和模拟网络 |
 | [原生小组件测试](planner/tests/native/README.md) | 在 JDK 上验证 Android 小组件状态与文案 |

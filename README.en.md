@@ -26,6 +26,8 @@ The v2.2.2 Lite download is about 616 KiB. Choose a light, dark or system theme 
 
 Use Node.js 20 or newer. Run `npm ci` inside `planner`, followed by `npm run dev`. Use the loopback URL printed in the terminal. Run `npm test` for unit tests. Set `CHROME_PATH` to a local Chromium executable and run `npm run e2e:all` for browser tests. The tests do not require API credentials.
 
+Run `node planner/scripts/measure-local.mjs` from the repository root for a local performance check using synthetic records. It runs offline and reports median timings. [Method and results in Chinese](docs/performance.md)
+
 ## Native builds
 
 - Android requires JDK 17 and Android SDK 34. Set JAVA_HOME and ANDROID_HOME, then run `npm run apk` in `planner`. Sign the unsigned APK with your own key before installation.
