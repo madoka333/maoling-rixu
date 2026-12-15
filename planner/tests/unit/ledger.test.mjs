@@ -144,6 +144,50 @@ test('重复导入跨分钟内秒差提示，来源标识重复拒绝，批内�
   assert.throws(() => a.ledger.confirmBatch(Array(101).fill(fresh)));
 });
 
+test('批量查重按原始顺序选首条，来源与内容冲突时也保留先出现的交易', () => {
+  const a = setup(), [bank] = accounts(a);
+  const early = a.ledger.create(entry(bank, { sourceKey: 'early' }));
+  a.ledger.create(entry(bank, { title: '车票', amountCents: 900, sourceKey: 'late' }));
+  const rows = [
+    entry(bank, { title: '午 餐', time: '13:06:01', sourceKey: 'late' }),
+    entry(bank, { title: '车票', amountCents: 900, sourceKey: 'early' }),
+    entry(bank, { title: '新条目', sourceKey: 'early' }),
+    entry(bank, { amountCents: 0, sourceKey: 'skip' }),
+    entry(bank, { title: '新条目', sourceKey: 'skip' }),
+    entry(bank, { title: '另一条', sourceKey: 'skip' }),
+    entry(bank, { title: '新条目', sourceKey: 'skip' })
+  ];
+  const before = a.store.getState(), preview = a.ledger.previewBatch(rows);
+  assert.deepEqual(preview.duplicates, [
+    ...[0, 1, 2].map(index => ({ index, duplicateOf: early, batchIndex: null })),
+    { index: 4, duplicateOf: '', batchIndex: 2 },
+    { index: 5, duplicateOf: '', batchIndex: 4 },
+    { index: 6, duplicateOf: '', batchIndex: 2 }
+  ]);
+  assert.deepEqual(preview.issues.map(issue => issue.index), [3]);
+  assert.equal(preview.entries[3], null);
+  assert.throws(() => a.ledger.confirmBatch(rows), { code: 'VALIDATION' });
+  assert.deepEqual(a.store.getState(), before);
+});
+
+test('100 条新账预览只顺序读取一次旧账，找齐全部匹配后提前停止', () => {
+  const a = setup(), [bank] = accounts(a);
+  const old = Array.from({ length: 240 }, (_, i) => entry(bank, { id: 'old_' + i, title: '原记录' + i }));
+  let reads = 0;
+  const ledger = { accounts: a.store.getState().ledger.accounts, entries: new Proxy(old, {
+    get(target, key) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+      return target[key];
+    }
+  }) };
+  const rows = Array.from({ length: 100 }, (_, i) => entry(bank, { title: '新记录' + i }));
+  assert.equal(previewLedgerBatch(ledger, rows).valid, true);
+  assert.equal(reads, old.length);
+  reads = 0;
+  assert.deepEqual(previewLedgerBatch(ledger, [old[0], old[0]]).duplicates.map(d => d.duplicateOf), ['old_0', 'old_0']);
+  assert.ok(reads <= 3);
+});
+
 test('编辑同笔不误报重复，编辑成其他已有交易则拒绝', () => {
   const a = setup(), [bank] = accounts(a), first = a.ledger.create(entry(bank));
   const second = a.ledger.create(entry(bank, { title: '早餐' }));

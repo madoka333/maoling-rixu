@@ -77,7 +77,9 @@ function fingerprint(entry) {
     entry.accountId, entry.toAccountId, entry.title.replace(/\s/g, '').toLocaleLowerCase()]);
 }
 function duplicate(entry, existing) {
-  return existing.find(e => (entry.sourceKey && entry.sourceKey === e.sourceKey) || fingerprint(entry) === fingerprint(e));
+  const key = fingerprint(entry);
+  return existing.find(e => (entry.sourceKey && entry.sourceKey === e.sourceKey)
+    || (e.amountCents === entry.amountCents && fingerprint(e) === key));
 }
 function checkedNow(clock) {
   const now = clock();
@@ -108,19 +110,51 @@ export function ledgerBalances(ledger) {
 }
 export function previewLedgerBatch(ledger, inputs) {
   assert(Array.isArray(inputs) && inputs.length > 0 && inputs.length <= 100, tr('一次请选择 1–100 条账目'));
-  const seen = ledger.entries.slice(), duplicates = [], issues = [], entries = [];
+  const duplicates = [], issues = [], entries = [], candidates = [];
+  const sources = new Map(), contents = new Map(), amounts = new Set();
   inputs.forEach((input, index) => {
     try {
-      const entry = entryFields(input, ledger.accounts), prior = duplicate(entry, seen);
-      if (prior) duplicates.push({ index, duplicateOf: prior.id || '', batchIndex: prior.batchIndex ?? null });
-      seen.push({ ...entry, batchIndex: index });
+      const entry = entryFields(input, ledger.accounts), key = fingerprint(entry);
       entries.push(entry);
+      candidates.push({ index, entry, key });
+      amounts.add(entry.amountCents);
+      contents.set(key, Infinity);
+      if (entry.sourceKey) sources.set(entry.sourceKey, Infinity);
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       issues.push({ index, message: error.message });
       entries.push(null);
     }
   });
+
+  // Index only the requested keys. Keep the first position in ledger order,
+  // even when the receipt ID and the content point to different transactions.
+  const old = ledger.entries;
+  let missing = contents.size + sources.size;
+  for (let i = 0; i < old.length && missing; i++) {
+    const row = old[i];
+    if (sources.get(row.sourceKey) === Infinity) {
+      sources.set(row.sourceKey, i);
+      missing--;
+    }
+    if (!amounts.has(row.amountCents)) continue;
+    const key = fingerprint(row);
+    if (contents.get(key) === Infinity) {
+      contents.set(key, i);
+      missing--;
+    }
+  }
+
+  // Batch positions follow all saved rows. A duplicate can still introduce
+  // a new key for later candidates, so register each key independently.
+  for (const { index, entry, key } of candidates) {
+    const source = sources.get(entry.sourceKey), content = contents.get(key);
+    const first = Math.min(source ?? Infinity, content);
+    if (first < old.length) duplicates.push({ index, duplicateOf: old[first].id, batchIndex: null });
+    else if (first !== Infinity) duplicates.push({ index, duplicateOf: '', batchIndex: first - old.length });
+    if (source === Infinity) sources.set(entry.sourceKey, old.length + index);
+    if (content === Infinity) contents.set(key, old.length + index);
+  }
   return { entries, duplicates, issues, valid: duplicates.length === 0 && issues.length === 0 };
 }
 export function createLedger(store, clock = Date.now) {
