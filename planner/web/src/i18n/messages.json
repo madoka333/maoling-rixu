@@ -320,7 +320,7 @@
   "· 支出": ["· Expenses", "· 支出", "· Ausgaben", "· Dépenses"],
   "· 结余": ["· Net", "· 収支", "· Saldo", "· Solde"],
   "本月暂无收支。转账不计入收入和支出。": ["No income or expenses this month. Transfers are excluded.", "今月の収支はありません。振替は収支に含めません。", "Keine Einnahmen oder Ausgaben diesen Monat. Umbuchungen zählen nicht.", "Aucun revenu ni dépense ce mois-ci. Virements exclus."],
-  "再看 40 笔": ["Show 40 more", "さらに40件表示", "40 weitere", "Voir 40 de plus"],
+  "再看 {0} 笔": ["Show {0} more", "さらに{0}件表示", "{0} weitere", "Voir {0} de plus"],
   "这个月还没有流水": ["No transactions this month", "今月の取引はありません", "Keine Buchungen diesen Monat", "Aucune opération ce mois-ci"],
   "记下第一笔，或从支付截图生成待确认的草稿。": ["Add your first entry or scan a payment screenshot to create a draft.", "最初の取引を追加するか、決済画像から下書きを作成します。", "Erste Buchung erfassen oder Entwurf aus einem Zahlungsbild erstellen.", "Ajoutez une opération ou créez un brouillon à partir d’une capture de paiement."],
   "先添加一个账户": ["Add an account first", "先に口座を追加", "Zuerst Konto anlegen", "Ajoutez d’abord un compte"],

@@ -4,6 +4,11 @@ import { localDate } from '../core/date.js';
 import { LEDGER_CURRENCIES, LEDGER_CATEGORIES, ledgerMonth, ledgerBalances, previewLedgerBatch, validateLedger } from '../domain/ledger.js';
 import { btn, esc, field, pageHead, panel, empty, sheet, banner } from '../ui/components.js';
 
+export const LEDGER_PAGE_SIZE = 40;
+export function ledgerLimit(ui) {
+  return Number.isInteger(ui.ledgerLimit) ? Math.max(LEDGER_PAGE_SIZE, ui.ledgerLimit) : LEDGER_PAGE_SIZE;
+}
+
 const typeOptions = () => [['expense', tr('支出')], ['income', tr('收入')], ['transfer', tr('转账')]];
 function amount(value) {
   if (!Number.isSafeInteger(value)) return '';
@@ -47,7 +52,7 @@ export function renderLedger(ctx) {
   const ledger = validateLedger(state.ledger), month = ui.ledgerMonth || localDate(now).slice(0, 7);
   const { entries, totals } = ledgerMonth(ledger, month);
   const accountNames = new Map(ledger.accounts.map(a => [a.id, a.name]));
-  const limit = Math.max(40, Number.isInteger(ui.ledgerLimit) ? ui.ledgerLimit : 40);
+  const limit = ledgerLimit(ui), remaining = entries.length - limit;
   const header = pageHead({ eyebrow: tr('LEDGER / 收支有迹'), title: tr('把每一笔，记清楚。'),
     lede: tr('按月回看收支，账户之间的转账单独记录。'),
     actions: btn(tr('账户'), { action: 'ledger-accounts', size: 'sm' }) + btn(tr('截图识别'), { action: 'ledger-import', size: 'sm' }) +
@@ -59,7 +64,7 @@ export function renderLedger(ctx) {
     '<div class="memo-body">' + esc(e.title) + '</div><div class="memo-meta"><span>' + esc(e.date + ' ' + e.time) + '</span><span>' + esc(e.category) + '</span>' +
     '<span>' + esc(accountNames.get(e.accountId)) + (e.type === 'transfer' ? ' → ' + esc(accountNames.get(e.toAccountId)) : '') + '</span></div>' +
     '<div class="mono">' + (e.type === 'income' ? '+' : e.type === 'expense' ? '−' : tr('转账') + ' ') + money(e.amountCents, e.currency) + '</div></button></div>').join('') + '</div>' +
-    (entries.length > limit ? btn(tr('再看 40 笔'), { action: 'ledger-more', variant: 'ghost' }) : '') : empty({ title: tr('这个月还没有流水'), body: tr('记下第一笔，或从支付截图生成待确认的草稿。'), action: btn(tr('记一笔'), { action: 'ledger-new-entry', variant: 'primary' }) });
+    (remaining > 0 ? btn(tr('再看 {0} 笔', Math.min(LEDGER_PAGE_SIZE, remaining)), { action: 'ledger-more', variant: 'ghost' }) : '') : empty({ title: tr('这个月还没有流水'), body: tr('记下第一笔，或从支付截图生成待确认的草稿。'), action: btn(tr('记一笔'), { action: 'ledger-new-entry', variant: 'primary' }) });
   const noAccounts = !ledger.accounts.length ? banner({ title: tr('先添加一个账户'), body: tr('例如现金、银行卡或微信余额。每个账户使用一种货币。'), actions: btn(tr('添加账户'), { action: 'ledger-accounts', size: 'sm' }) }) : '';
   return '<div class="page-enter">' + header + noAccounts + monthForm + panel({ title: esc(month) + ' ' + tr('· 月度收支'), body: summary }) + panel({ title: tr('流水'), sub: entries.length + ' ' + tr('笔'), body: rows, flush: true }) + '</div>';
 }

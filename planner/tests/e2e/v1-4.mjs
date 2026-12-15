@@ -119,8 +119,41 @@ try {
       await page.screenshot({ path: evidence + '/ledger-' + theme + '-' + width + '.png' });
     }
   }
-  assert.deepEqual(errors, []);
   console.log('PASS 360/390/1440 浅深主题无横向溢出且无页面异常');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(2027, 0, 5, 12));
+  await page.evaluate(() => {
+    const key = 'maolingrixu.state.v1', state = JSON.parse(localStorage.getItem(key));
+    const row = state.ledger.entries[0];
+    const dates = ['2027-01-05', '2026-12-05'];
+    state.ledger.entries = Array.from({ length: 186 }, (_, i) => ({
+      ...row, id: 'le_page_' + i, title: '交易 ' + i, date: dates[Number(i >= 93)], sourceKey: ''
+    }));
+    localStorage.setItem(key, JSON.stringify(state));
+  });
+  await page.reload();
+  const cards = page.locator('[data-action="ledger-edit-entry"]'), more = page.locator('[data-action="ledger-more"]');
+  await cards.first().waitFor();
+  const original = (await read()).ledger.entries;
+  for (const index of [0, 93]) {
+    if (index) {
+      const monthForm = page.locator('[data-form="ledger-month"]');
+      await monthForm.locator('[name="month"]').fill(original[index].date.slice(0, 7));
+      await monthForm.locator('[type="submit"]').click();
+    }
+    assert.equal(await cards.count(), 40);
+    assert.equal(await more.innerText(), '再看 40 笔');
+    await action('ledger-more');
+    assert.equal(await cards.count(), 80);
+    assert.equal(await more.innerText(), '再看 13 笔');
+    await action('ledger-more');
+    assert.equal(await cards.count(), 93);
+    assert.equal(await more.count(), 0);
+  }
+  assert.deepEqual((await read()).ledger.entries, original);
+  assert.deepEqual(errors, []);
+  console.log('PASS 账本翻页按 40 笔追加，末页显示剩余条数，切月重置且不修改流水');
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
