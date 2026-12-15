@@ -60,9 +60,9 @@ main[data-route="today"] .home-page {
 .home-page .tl-title { font-size: 16px; }
 .home-page .tl-meta, .home-page .tl-time { font-size: 13px; }
 .home-page .tl-title-row { align-items: center; }
-.home-page .tl-check { margin-block: -6px; }
-.home-page .tl-meta { align-items: center; }
-.home-page .tl-main { padding: 9px 0 12px; }
+.home-page .tl-meta { align-items: center; margin-top: 0; }
+.home-page .tl-priority { display: inline-flex; gap: 6px; align-items: center; }
+.home-page .tl-main { padding: 3px 0 8px; }
 .home-page .tl-time { padding-top: 16px; }
 .home-page .tl-row { gap: 7px; }
 .home-page .tl-dot { margin-top: 23px; }
@@ -89,8 +89,9 @@ main[data-route="today"] .home-page {
   .home-tools a { min-height: 86px; }
 }
 @media (max-width: 470px) {
+  .home-page .home-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .home-head h1 { font-size: 22px; }
-  .home-clock span { max-width: 12em; font-size: 12px; }
+  .home-clock span { max-width: min(12em, 34vw); font-size: 12px; text-wrap: balance; }
   .home-page .panel-body { padding-inline: 13px; }
   .home-page .tl-time { font-size: 12px; }
   .home-page .tl-meta { font-size: 12px; }

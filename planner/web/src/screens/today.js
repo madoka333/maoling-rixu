@@ -90,7 +90,7 @@ function timelineRows(plans, nowTimeValue, limit) {
       (done ? icon('check', 15) : '') + '</button></div>' +
       '<div class="tl-meta"><span>' + humanDuration(p.durationMin) + '</span>' +
       ((p.repeat ?? 'none') !== 'none' ? '<span class="chip repeat-chip">' + esc(repeatLabel(p)) + '</span>' : '') +
-      '<span class="dot ' + p.priority + '"></span><span>' + priorityText(p.priority) + '</span>' +
+      '<span class="tl-priority"><span class="dot ' + p.priority + '"></span>' + priorityText(p.priority) + '</span>' +
       (when ? '<span>' + when + '</span>' : '') +
       '</div></div></div>'
     );
