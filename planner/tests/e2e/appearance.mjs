@@ -103,6 +103,10 @@ try {
     await check.waitFor({ state: 'visible' });
     const box = await check.boundingBox();
     assert.ok(box.width >= 48 && box.height >= 48);
+    if (route === 'today') {
+      const detail = await mobile.locator('.tl-meta').first().boundingBox();
+      assert.ok(box.y + box.height <= detail.y, 'completion target must not cover timeline details');
+    }
     // Tap outside the small visible ring but still inside its touch target.
     const wasDone = await check.evaluate(node => node.classList.contains('done'));
     await check.tap({ position: { x: 6, y: 24 } });
