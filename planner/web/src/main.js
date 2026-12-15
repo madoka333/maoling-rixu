@@ -568,7 +568,7 @@ function applySheetBody() {
   const preview = s.preview;
   const changes = preview.changes || [];
   const conflicts = preview.conflicts || [];
-  const error = s.error ? '<div class="form-error show">' + esc(s.error) + '</div>' : '<div class="form-error"></div>';
+  const error = '<div class="form-error" data-form-error role="alert"></div>';
   const rows = changes.map(c => {
     const before = c.before.date && c.before.start
       ? c.before.date.slice(5).replace('-', '.') + ' ' + c.before.start : tr('无规划');
@@ -1236,7 +1236,7 @@ function applyPreview(decisionId) {
     const preview = app.decisions.preview(decisionId);
     if (!preview.changes.length) { toast(tr('没有需要修改的时间')); return; }
     ui.ai.preview = preview;
-    openSheet({ type: 'apply', decisionId, preview, error: null });
+    openSheet({ type: 'apply', decisionId, preview });
   } catch (e) {
     toast(errorMessage(e));
     render();
@@ -1249,34 +1249,17 @@ function confirmApply() {
   const allow = Boolean(document.getElementById('allow-conflicts')?.checked);
   try {
     const token = app.decisions.apply(s.decisionId, { allowConflicts: allow });
-    ui.lastUndo = { token, decisionId: s.decisionId };
-    ui.ai.preview = null;
+    const undo = contentUndoAction(() => {
+      app.decisions.undo(token);
+      ui.lastUndo = null;
+      ui.ai.error = null;
+    }, tr('已撤回这次应用'));
+    ui.lastUndo = { token, decisionId: s.decisionId, undo };
     closeSheet();
-    toast(tr('已按建议调整时间'), async () => {
-      try {
-        app.decisions.undo(token);
-        ui.lastUndo = null;
-        toast(tr('已撤回'));
-        render();
-      } catch (e) { toast(errorMessage(e)); }
-    });
+    toast(tr('已按建议调整时间'), undo);
     render();
   } catch (e) {
-    s.error = errorMessage(e);
-    renderSheet();
-  }
-}
-
-function undoDecision(token) {
-  try {
-    app.decisions.undo(token);
-    ui.lastUndo = null;
-    ui.ai.error = null;
-    toast(tr('已撤回这次应用'));
-    render();
-  } catch (e) {
-    toast(errorMessage(e));
-    render();
+    setFormError(errorMessage(e));
   }
 }
 
@@ -2200,7 +2183,10 @@ function onDocumentClick(event) {
     case 'view-decision': ui.ai.decisionId = id; ui.ai.error = null; ui.ai.errorRaw = null; ui.ai.preview = null; ui.ai.rejected = null; render(); break;
     case 'apply-preview': openApplyPreview(); break;
     case 'confirm-apply': confirmApply(); break;
-    case 'undo-decision': undoDecision(id); break;
+    case 'undo-decision':
+      if (ui.lastUndo?.token === id) ui.lastUndo.undo();
+      else toast(tr('撤回记录已失效（重启后不可用）'));
+      break;
     case 'copy-decision': copyDecision(id); break;
     default: break;
   }

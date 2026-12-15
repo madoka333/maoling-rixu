@@ -42,7 +42,8 @@ function mockDecision(context, scenario) {
   if (!context || !Array.isArray(context.plans) || !context.plans.length) return 'OK';
   const plans = context.plans.filter(p => p.status === 'todo');
   if (!plans.length) return 'OK';
-  const now = new Date();
+  // Use the requesting page's clock, including when an offline test freezes time.
+  const now = new Date(context.now ?? Date.now());
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const firstAt = new Date(now.getTime() + 5 * 60000);
   let date = localDate(firstAt);

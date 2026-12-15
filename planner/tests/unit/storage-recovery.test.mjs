@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRixu, createStorage, emptyState, STORAGE_KEY } from '../../web/src/index.js';
+import { buildContext, createRixu, createStorage, emptyState, STORAGE_KEY } from '../../web/src/index.js';
 
-function setup() {
+function setup(clock) {
   const state = emptyState();
   state.memos = [{ id: 'me_original', body: 'Original content', pinned: true, createdAt: 1, updatedAt: 1 }];
   state.settings.apiKey = 'local-key';
   let persisted = JSON.stringify(state), failing = true, notifications = 0;
-  const app = createRixu({ storage: createStorage(() => ({
+  const app = createRixu({ clock, storage: createStorage(() => ({
     getItem: () => persisted,
     setItem(key, value) {
       assert.equal(key, STORAGE_KEY);
@@ -112,4 +112,52 @@ test('memo writes: rejected changes never reach the list, later saves or observe
   assert.deepEqual(JSON.parse(f.disk()).memos, app.store.getState().memos);
   assert.equal(app.store.getState().memos.length, 2);
   assert.equal(f.notifications(), 4);
+});
+
+function scheduledPlans() {
+  const now = +new Date(2027, 0, 4, 9), date = '2027-01-04';
+  const f = setup(() => now), { app } = f;
+  f.fail(false);
+  const plan = app.plans.create({ title: 'Read', date, start: '10:20', durationMin: 30 });
+  const goal = app.plans.create({ title: 'Practice', date: null, start: null, durationMin: null, dailyMin: 30 });
+  const order = [plan, goal].map((id, i) => ({ plan_id: id, rank: i + 1, suggested_date: date,
+    suggested_start: i ? '12:00' : '11:00', duration_min: 30, why: '' }));
+  const decision = app.decisions.save({ model: 'mock',
+    contextHash: buildContext(app.store.getState(), new Date(now)).contextHash,
+    result: { verdict: 'Study', summary: '', order, next_action: null, warnings: [], defer: [] } });
+  return { f, plan, goal, decision };
+}
+
+test('AI schedule: failed apply and undo preserve plan, daily execution and decision together', () => {
+  const { f, plan, goal, decision } = scheduledPlans();
+  const { decisions, store } = f.app;
+  const before = store.getState();
+  const apply = () => decisions.apply(decision);
+  expectRejectedWrite(f, apply);
+  assert.equal(decisions.preview(decision).changes.length, 2);
+  const token = apply(), applied = store.getState();
+  assert.equal(applied.plans.find(p => p.id === plan).start, '11:00');
+  assert.equal(applied.plans.filter(p => p.sourceGoalId === goal).length, 1);
+  assert.ok(applied.decisions[0].appliedAt);
+  assert.deepEqual(JSON.parse(f.disk()), applied);
+  assert.throws(apply, { code: 'ALREADY_APPLIED' });
+  const undo = () => decisions.undo(token);
+  expectRejectedWrite(f, undo);
+  expectRejectedWrite(f, undo);
+  undo();
+  assert.deepEqual(store.getState(), before);
+  assert.deepEqual(JSON.parse(f.disk()), before);
+  assert.throws(undo, { code: 'UNDO_EXPIRED' });
+});
+
+test('AI schedule: retrying a failed undo never overwrites a newer edit', () => {
+  const { f, plan, decision } = scheduledPlans(), { app } = f;
+  const token = app.decisions.apply(decision);
+  const undo = () => app.decisions.undo(token);
+  expectRejectedWrite(f, undo);
+  app.plans.update(plan, { title: 'New title' }, { requirePersist: true });
+  const newer = app.store.getState(), disk = f.disk();
+  assert.throws(undo, { code: 'UNDO_CONFLICT' });
+  assert.equal(app.store.getState(), newer);
+  assert.equal(f.disk(), disk);
 });
